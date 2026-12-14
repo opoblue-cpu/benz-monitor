@@ -12,6 +12,16 @@ GitHub Actions가 약 10분마다 소식을 모아 GitHub Pages에 올리고, �
 ## 키워드 바꾸기
 GitHub에서 `config.json`을 열고 연필(✏️) 버튼을 눌러 `keywords`를 고친 뒤 Commit 하면 됩니다. `korean_only`를 `false`로 바꾸면 영어 등 해외 영상도 함께 나옵니다. 화면 위쪽 키워드 칩은 눌러서 켜고 끄는 필터입니다.
 
+## 영업사원 영상만 보기
+유튜브 칸 위쪽의 **[전체] [영업사원만]** 버튼으로 바꿉니다. '전체'에서는 영업사원 영상에 파란 **영업** 표시가 붙습니다.
+
+영업사원 채널은 이렇게 정합니다 (`config.json`의 `sales`).
+- **자동 판별** (`auto_detect`): 채널 이름에 부장·차장·과장·팀장·딜러·영업·세일즈·판매왕·딜러사 이름(한성자동차, 효성, KCC오토 등)이 있거나, '벤츠 홍길동'처럼 벤츠 뒤에 사람 이름이 붙은 채널. 아우디·BMW 등 다른 브랜드 영업사원은 뺍니다.
+- **추가 검색어** (`extra_search`): "벤츠 출고", "벤츠 프로모션"처럼 영업사원이 자주 올리는 주제로 한 번 더 검색합니다. 여기서 찾은 영상은 영업사원 영상만 남깁니다.
+- **꼭 볼 채널** (`include_channels`): 검색에 안 걸려도 최근 7일 영상을 모두 가져옵니다. 채널 주소, `@핸들`, 채널 ID(UC…) 아무거나 넣으면 됩니다.
+  예: `"include_channels": ["@벤츠김민수", "https://www.youtube.com/@handle"]`
+- **뺄 채널** (`exclude_channels`): 자동 판별이 잘못 잡은 채널 이름이나 `@핸들`을 넣습니다.
+
 ## 쓰레드·인스타 연결 (선택)
 저장소 Settings → Secrets and variables → Actions → New repository secret 에 아래 이름으로 넣습니다.
 - `THREADS_TOKEN` — Threads API 토큰 (`threads_basic`, `threads_keyword_search` 권한. 앱 심사 전에는 내 글만 검색됨)

@@ -2,5 +2,11 @@
   "keywords": ["벤츠", "메르세데스-벤츠"],
   "hashtags": ["벤츠", "메르세데스벤츠", "mercedesbenz"],
   "interval_min": 10,
-  "korean_only": true
+  "korean_only": true,
+  "sales": {
+    "auto_detect": true,
+    "extra_search": ["벤츠 출고", "벤츠 프로모션", "벤츠 견적"],
+    "include_channels": [],
+    "exclude_channels": []
+  }
 }

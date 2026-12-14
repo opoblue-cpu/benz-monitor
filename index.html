@@ -63,6 +63,10 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 .colhead h2{display:flex;align-items:center;gap:.45em;font-size:1.05em;font-weight:800}
 .colhead h2::before{content:"";width:.6em;height:.6em;border-radius:50%;background:var(--c)}
 .colhead h2 small{font-size:.75em;color:var(--muted);font-weight:600}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:.15em;margin-left:.6em;font-size:.72em}
+.seg button{background:none;border:0;color:var(--muted);font-family:inherit;font-size:1em;font-weight:700;padding:.3em .85em;border-radius:99px;cursor:pointer}
+.seg button.on{background:var(--yt);color:#fff}
+.sl{display:inline-block;background:#2a3a55;color:#9cc3ff;font-weight:800;font-size:.92em;padding:0 .4em;border-radius:.25em;margin-right:.1em}
 .colhead .stat{display:flex;gap:.6em;align-items:center;font-size:.72em;color:var(--muted)}
 .nb{background:var(--new);color:#000;font-weight:800;border-radius:99px;padding:.05em .5em;display:none}
 .nb.show{display:inline-block}
@@ -152,7 +156,8 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 
 <div class="cols">
   <section class="col" id="col-youtube" style="--c:var(--yt)">
-    <div class="colhead"><h2>유튜브 <small id="cnt-youtube"></small></h2>
+    <div class="colhead"><h2>유튜브 <small id="cnt-youtube"></small>
+      <span class="seg" id="ytmode"><button data-m="all">전체</button><button data-m="sales">영업사원만</button></span></h2>
       <div class="stat"><span id="d-youtube"></span><span class="nb" id="nb-youtube"></span></div></div>
     <div class="scroll" id="list-youtube"></div>
   </section>
@@ -177,6 +182,7 @@ const S = {
   firstRun: !localStorage.getItem("bm_seen"),
   fresh: new Set(), lastAt: 0, loading: false,
   tab: localStorage.getItem("bm_tab") || "youtube",
+  ytMode: localStorage.getItem("bm_ytmode") || "all",
 };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -221,7 +227,7 @@ function ytCard(x){
       ${x.live?'<span class="lv">LIVE</span>':(n?'<span class="new newtag">NEW</span>':"")}
       ${x.duration?`<span class="dur">${esc(x.duration)}</span>`:""}</div>
     <div class="bd"><div class="ttl">${esc(x.title)}</div>
-      <div class="meta"><span class="ch">${esc(x.source)}</span><span>· ${rel(x.ts)}</span>${views?`<span>· ${esc(views)}</span>`:""}</div></div></a>`;
+      <div class="meta">${x.sales&&S.ytMode==="all"?'<span class="sl">영업</span>':""}<span class="ch">${esc(x.source)}</span><span>· ${rel(x.ts)}</span>${views?`<span>· ${esc(views)}</span>`:""}</div></div></a>`;
 }
 function nwCard(x){
   const t = new Date(x.ts*1000).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
@@ -231,7 +237,8 @@ function nwCard(x){
 }
 
 function renderCol(type){
-  const list = shown(S.data[type]).sort((a,b)=>b.ts-a.ts);
+  let list = shown(S.data[type]).sort((a,b)=>b.ts-a.ts);
+  if (type==="youtube" && S.ytMode==="sales") list = list.filter(x=>x.sales);
   const day = Date.now()/1000 - 86400;
   $("cnt-"+type).textContent = list.length ? `${list.length}건` : "";
   $("d-"+type).textContent = `24시간 ${list.filter(x=>x.ts>day).length}건`;
@@ -265,6 +272,12 @@ function renderSns(){
   $("sns").innerHTML = html;
 }
 
+function setYtMode(m){
+  S.ytMode=m; localStorage.setItem("bm_ytmode",m);
+  document.querySelectorAll("#ytmode button").forEach(b=>b.classList.toggle("on", b.dataset.m===m));
+  $("list-youtube").scrollTop=0; renderCol("youtube");
+}
+document.querySelectorAll("#ytmode button").forEach(b=>b.onclick=()=>setYtMode(b.dataset.m));
 function renderAll(){ renderCol("youtube"); renderCol("news"); renderSns(); }
 
 document.addEventListener("click", e=>{
@@ -311,7 +324,7 @@ async function load(){
   const all = Object.values(S.data).flat();
   if (S.firstRun){ all.forEach(x=>S.seen.add(x.id)); saveSeen(); }
   let added = 0;
-  if (hadData) all.forEach(x=>{ if(!before.has(x.id) && !S.off.has(x.keyword)){ S.fresh.add(x.id); added++; } });
+  if (hadData) all.forEach(x=>{ if(!before.has(x.id) && !S.off.has(x.keyword) && !(x.type==="youtube" && S.ytMode==="sales" && !x.sales)){ S.fresh.add(x.id); added++; } });
   S.firstRun = false; S.loading = false;
   renderAll();
   setTimeout(()=>S.fresh.clear(), 3000);
@@ -370,7 +383,7 @@ function tick(){
   if (!S.loading && Date.now()-(S.lastCheck||0) > S.poll*1000) load();
 }
 
-setTab(S.tab); renderAll();
+setTab(S.tab); setYtMode(S.ytMode); renderAll();
 setInterval(tick,1000); tick();
 setInterval(()=>{ if(!S.loading) renderAll(); }, 60000);
 </script>

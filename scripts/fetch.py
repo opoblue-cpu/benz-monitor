@@ -117,11 +117,113 @@ def _walk(o, out):
 
 HANGUL = re.compile(r"[가-힣]")
 
+# ── 영업사원 채널 판별 ──
+DEFAULT_SALES_WORDS = ["부장", "차장", "과장", "팀장", "실장", "딜러", "영업", "세일즈",
+                       "컨설턴트", "판매왕", "카마스터", "한성자동차", "효성", "더클래스", "KCC오토",
+                       "중앙모터스", "스타자동차", "신성자동차", "모터원", "진모터스"]
+# 다른 브랜드 영업사원 채널은 제외 (채널 이름에 벤츠가 함께 있으면 유지)
+DEFAULT_OTHER_BRANDS = ["아우디", "audi", "bmw", "볼보", "제네시스", "렉서스", "포르쉐", "테슬라", "미니쿠퍼",
+                        "랜드로버", "재규어", "폭스바겐", "현대", "기아", "도요타", "토요타", "혼다"]
+BENZ_WORD = re.compile(r"벤츠|benz|메르세데스|mercedes|amg", re.I)
+# '벤츠 홍길동', '송파벤츠김동언', 'BENZ강도빈' 처럼 벤츠 바로 뒤에 사람 이름이 붙는 채널
+NAME_AFTER_BRAND = re.compile(r"(벤츠|BENZ|Benz|benz|메르세데스)\s*([가-힣]{2,3})(?![가-힣])")
+NOT_A_NAME = {"오너", "매니아", "마니아", "정보", "리뷰", "중고", "중고차", "공식", "코리아", "클럽", "동호회",
+              "연구소", "이야기", "채널", "뉴스", "라이프", "갤러리", "전문", "수입차", "모음", "사랑", "튜닝"}
 
-def fetch_youtube(keywords, prev, korean_only=True):
+
+def _norm(s):
+    return re.sub(r"\s+", "", (s or "")).lower()
+
+
+class SalesRule:
+    def __init__(self, cfg):
+        sc = cfg.get("sales") or {}
+        self.auto = sc.get("auto_detect", True)
+        self.words = sc.get("channel_words") or DEFAULT_SALES_WORDS
+        self.include = [_norm(x) for x in sc.get("include_channels", [])]
+        self.exclude = [_norm(x) for x in sc.get("exclude_channels", [])]
+        self.others = [w.lower() for w in sc.get("other_brands", DEFAULT_OTHER_BRANDS)]
+
+    @staticmethod
+    def _hit(lst, name, cid, handle):
+        keys = {_norm(name), _norm(cid), _norm(handle), _norm(handle).lstrip("@")}
+        return any(x and (x in keys or x.lstrip("@") in keys or (len(x) > 3 and x in _norm(name))) for x in lst)
+
+    def check(self, name, cid="", handle=""):
+        if self._hit(self.exclude, name, cid, handle):
+            return False
+        if self._hit(self.include, name, cid, handle):
+            return True
+        if not self.auto:
+            return False
+        low = (name or "").lower()
+        if any(b in low for b in self.others) and not BENZ_WORD.search(name or ""):
+            return False
+        if any(w.lower() in (name or "").lower() for w in self.words):
+            return True
+        m = NAME_AFTER_BRAND.search(name or "")
+        return bool(m and m.group(2) not in NOT_A_NAME)
+
+
+def _channel_ids(entries):
+    """config의 include_channels(채널 ID 'UC…', 핸들 '@…', 채널 주소)를 채널 ID로 바꿉니다."""
+    ids = []
+    for e in entries:
+        e = e.strip()
+        m = re.search(r"(UC[\w-]{22})", e)
+        if m:
+            ids.append(m.group(1))
+            continue
+        h = re.search(r"@[\w.\-가-힣%]+", e)
+        if not h:
+            continue
+        try:
+            html = http_get("https://www.youtube.com/" + urllib.parse.quote(urllib.parse.unquote(h.group(0)), safe="@"))
+            m = re.search(r'"externalId":"(UC[\w-]{22})"', html) or re.search(r'"channelId":"(UC[\w-]{22})"', html)
+            if m:
+                ids.append(m.group(1))
+        except Exception:
+            pass
+    return ids
+
+
+def _fetch_channel_feed(cid):
+    """지정 채널의 최근 영상 (유튜브 공식 RSS). 정확한 업로드 시각과 조회수가 들어 있음."""
+    ns = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015",
+          "media": "http://search.yahoo.com/mrss/"}
+    root = ET.fromstring(http_get(f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}"))
+    out = []
+    for e in root.findall("a:entry", ns):
+        vid = e.findtext("yt:videoId", namespaces=ns)
+        stats = e.find("media:group/media:community/media:statistics", ns)
+        views = stats.get("views") if stats is not None else ""
+        try:
+            ts = datetime.fromisoformat(e.findtext("a:published", namespaces=ns)).timestamp()
+        except Exception:
+            ts = time.time()
+        out.append({"vid": vid, "title": e.findtext("a:title", namespaces=ns) or "",
+                    "channel": e.findtext("a:author/a:name", namespaces=ns) or "", "cid": cid,
+                    "ts": ts, "views": f"조회 {int(views):,}회" if views and views.isdigit() else ""})
+    return out
+
+
+def fetch_youtube(keywords, prev, cfg):
+    korean_only = cfg.get("korean_only", True)
+    rule = SalesRule(cfg)
+    sc = cfg.get("sales") or {}
     items, seen = [], set()
-    # EgQIAhAB = 오늘 업로드, EgQIAxAB = 이번 주 업로드
-    for kw in keywords:
+
+    def add(vid, title, channel, ts, kw, sales, **extra):
+        items.append(dict({
+            "id": "y_" + vid, "type": "youtube", "title": title, "source": channel,
+            "url": f"https://www.youtube.com/watch?v={vid}",
+            "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
+            "ts": ts, "keyword": kw, "sales": sales}, **extra))
+
+    # 1) 검색: 기본 키워드 + 영업사원 영상이 잘 걸리는 추가 검색어(영업사원 영상만 남김)
+    searches = [(kw, False) for kw in keywords] + [(kw, True) for kw in sc.get("extra_search", [])]
+    for kw, sales_only in searches:
+        # EgQIAhAB = 오늘 업로드, EgQIAxAB = 이번 주 업로드
         for sp in ("EgQIAhAB", "EgQIAxAB"):
             html = http_get("https://www.youtube.com/results?search_query=" + urllib.parse.quote(kw)
                             + f"&sp={sp}&hl=ko&gl=KR&persist_hl=1&persist_gl=1")
@@ -134,26 +236,48 @@ def fetch_youtube(keywords, prev, korean_only=True):
                 vid = v.get("videoId")
                 if not vid or vid in seen:
                     continue
-                seen.add(vid)
                 title, channel = _txt(v.get("title")), _txt(v.get("ownerText"))
                 # GitHub 서버는 미국에 있어 영어 영상이 섞여 들어옴 → 제목·채널에 한글이 있는 영상만
                 if korean_only and not (HANGUL.search(title) or HANGUL.search(channel)):
                     continue
+                try:
+                    be = v["ownerText"]["runs"][0]["navigationEndpoint"]["browseEndpoint"]
+                    cid, handle = be.get("browseId", ""), be.get("canonicalBaseUrl", "").lstrip("/")
+                except Exception:
+                    cid, handle = "", ""
+                sales = rule.check(channel, cid, handle)
+                if sales_only and not sales:
+                    continue
+                seen.add(vid)
                 pub = _txt(v.get("publishedTimeText"))
                 old = prev.get("y_" + vid)
                 ts = old["ts"] if old else (rel_to_ts(pub) or time.time())
-                items.append({
-                    "id": "y_" + vid, "type": "youtube",
-                    "title": title, "source": channel,
-                    "url": f"https://www.youtube.com/watch?v={vid}",
-                    "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
-                    "duration": _txt(v.get("lengthText")),
-                    "views": _txt(v.get("shortViewCountText")) or _txt(v.get("viewCountText")),
-                    "live": any("LIVE" in json.dumps(b) for b in v.get("badges", [])),
-                    "ts": ts, "keyword": kw,
-                })
+                add(vid, title, channel, ts, kw, sales, channel_id=cid,
+                    duration=_txt(v.get("lengthText")),
+                    views=_txt(v.get("shortViewCountText")) or _txt(v.get("viewCountText")),
+                    live=any("LIVE" in json.dumps(b) for b in v.get("badges", [])))
+
+    # 2) 직접 지정한 채널: 검색에 안 걸려도 최근 7일 영상을 모두 가져옴
+    week = time.time() - 7 * 86400
+    for cid in _channel_ids(sc.get("include_channels", [])):
+        try:
+            feed = _fetch_channel_feed(cid)
+        except Exception:
+            continue
+        for f in feed:
+            if f["vid"] in seen or f["ts"] < week:
+                continue
+            if rule._hit(rule.exclude, f["channel"], cid, ""):
+                continue
+            seen.add(f["vid"])
+            old = prev.get("y_" + f["vid"])
+            add(f["vid"], f["title"], f["channel"], f["ts"], "지정 채널", True,
+                channel_id=cid, views=f["views"], duration=(old or {}).get("duration", ""), live=False)
+
     items.sort(key=lambda x: -x["ts"])
-    return items[:80]
+    # 일반 영상은 최근 80개, 영업사원 영상은 기간 안이면 모두 유지
+    general = [x for x in items if not x["sales"]][:80]
+    return sorted(general + [x for x in items if x["sales"]], key=lambda x: -x["ts"])
 
 
 # ───────────────────────── 쓰레드 / 인스타그램 (토큰이 있을 때만) ─────────────────────────
@@ -215,7 +339,7 @@ def run(out_dir, prev_base=None):
     out.mkdir(parents=True, exist_ok=True)
     jobs = {
         "news": lambda: {"items": fetch_news(keywords)},
-        "youtube": lambda: {"items": fetch_youtube(keywords, load_prev(prev_base, "youtube"), cfg.get("korean_only", True))},
+        "youtube": lambda: {"items": fetch_youtube(keywords, load_prev(prev_base, "youtube"), cfg)},
         "threads": lambda: fetch_threads(keywords),
         "instagram": lambda: fetch_instagram(hashtags),
     }
