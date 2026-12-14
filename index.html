@@ -52,6 +52,22 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 .stat2 b{font-size:1.25em;font-variant-numeric:tabular-nums}
 .stat2 small{color:var(--dim);font-size:.85em}
 .stat2 .sep{color:var(--dim)}
+/* 최근 7일 조회수 바 */
+.vbar{display:flex;align-items:center;gap:1em;margin-top:.65em;background:var(--panel);border:1px solid var(--line);border-radius:.6em;padding:.55em .9em;font-size:.78em}
+.vbar .vt{flex:0 0 auto;font-weight:800;white-space:nowrap}
+.vbar .vt small{display:block;font-weight:600;color:var(--dim);font-size:.8em}
+.vbar .rng{flex:1;min-width:8em;position:relative;height:2.6em}
+.vbar .trk{position:absolute;left:0;right:0;top:1.05em;height:.5em;border-radius:99px;background:linear-gradient(90deg,#3a3f47,var(--yt))}
+.vbar .mk{position:absolute;top:.55em;width:3px;height:1.5em;border-radius:2px;background:#fff;transform:translateX(-50%)}
+.vbar .mk.avg{background:var(--new);width:4px;box-shadow:0 0 0 2px rgba(0,0,0,.5)}
+.vbar .lb{position:absolute;top:-.25em;transform:translateX(-50%);font-size:.7em;color:var(--muted);white-space:nowrap}
+.vbar .lb.avg{color:var(--new);font-weight:800}
+.vbar .nums{flex:0 0 auto;display:flex;gap:1.1em;white-space:nowrap}
+.vbar .nums div{text-align:right}
+.vbar .nums span{display:block;font-size:.72em;color:var(--muted);font-weight:700}
+.vbar .nums b{font-size:1.15em;font-variant-numeric:tabular-nums}
+.vbar .nums .avg b{color:var(--new)}
+.vbar .nums a:hover b{text-decoration:underline}
 /* 최신 유튜브 20개 썸네일 띠 (오른쪽 → 왼쪽) */
 .ticker{margin-top:.65em}
 .tk-head{display:flex;align-items:center;gap:.5em;font-size:.72em;color:var(--muted);margin-bottom:.4em}
@@ -175,6 +191,7 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
       <button class="btn" id="refresh" title="지금 다시 확인">↻</button>
     </div>
   </div>
+  <div class="vbar" id="vbar"></div>
   <div class="ticker"><div class="tk-head"><b>최신 유튜브 20</b><span id="tkmode"></span><small>· 마우스를 올리면 멈춥니다</small></div>
     <div class="win"><div class="track" id="track"></div></div></div>
 </header>
@@ -302,7 +319,7 @@ function renderSns(){
 function setYtMode(m){
   S.ytMode=m; localStorage.setItem("bm_ytmode",m);
   document.querySelectorAll("#ytmode button").forEach(b=>b.classList.toggle("on", b.dataset.m===m));
-  $("list-youtube").scrollTop=0; renderCol("youtube"); renderTicker();
+  $("list-youtube").scrollTop=0; renderCol("youtube"); renderViews(); renderTicker();
 }
 document.querySelectorAll("#ytmode button").forEach(b=>b.onclick=()=>setYtMode(b.dataset.m));
 /* ── 오늘 / 7일 개수 ── */
@@ -314,6 +331,35 @@ function renderStats(){
     <small>오늘</small><b>${list.filter(x=>x.ts>=t0).length}</b><span class="sep">/</span>
     <small>7일</small><b>${list.filter(x=>x.ts>=w0).length}</b></span>`;
   $("stats").innerHTML = pill("유튜브","var(--yt)",yt) + pill("영업사원","#5b8def",sales) + pill("뉴스","var(--news)",news);
+}
+
+/* ── 최근 7일 조회수 Min · 평균 · Max ── */
+function viewsOf(x){
+  if (typeof x.view_count === "number") return x.view_count;
+  const t = (x.views||"").replace(/,/g,"");   // 예: '1.4천', '3.2만', '조회 7877회'
+  const m = t.match(/([\d.]+)\s*(천|만|억|K|M)?/i);
+  if (!m) return null;
+  const mul = {"천":1e3,"만":1e4,"억":1e8,"k":1e3,"m":1e6}[(m[2]||"").toLowerCase()] || 1;
+  return Math.round(parseFloat(m[1])*mul);
+}
+const fmtN = n => n>=1e8 ? (n/1e8).toFixed(1).replace(/\.0$/,"")+"억" : n>=1e4 ? (n/1e4).toFixed(n>=1e5?0:1).replace(/\.0$/,"")+"만" : n.toLocaleString("ko-KR");
+function renderViews(){
+  let yt = shown(S.data.youtube).filter(x=>x.ts >= Date.now()/1000 - 7*86400 && !x.live);
+  if (S.ytMode==="sales") yt = yt.filter(x=>x.sales);
+  const vs = yt.map(x=>({x, v:viewsOf(x)})).filter(o=>o.v!=null);
+  const box = $("vbar");
+  if (!vs.length){ box.innerHTML = `<div class="vt">최근 7일 조회수<small>데이터 없음</small></div>`; return; }
+  const min = vs.reduce((a,b)=>b.v<a.v?b:a), max = vs.reduce((a,b)=>b.v>a.v?b:a);
+  const avg = Math.round(vs.reduce((t,o)=>t+o.v,0)/vs.length);
+  // 조회수 차이가 매우 커서 로그 눈금으로 위치 표시
+  const L = v => Math.log10(v+1), lo = L(min.v), hi = L(max.v);
+  const pos = v => hi>lo ? ((L(v)-lo)/(hi-lo)*100) : 50;
+  const link = (o,cls,nm)=>`<a class="${cls}" href="${esc(o.x.url)}" target="_blank" rel="noopener" title="${esc(o.x.source)} · ${esc(o.x.title)}"><span>${nm}</span><b>${fmtN(o.v)}</b></a>`;
+  box.innerHTML = `<div class="vt">최근 7일 조회수<small>${S.ytMode==="sales"?"영업사원 ":""}영상 ${vs.length}개</small></div>
+    <div class="rng"><div class="trk"></div>
+      <span class="mk" style="left:0"></span><span class="mk" style="left:100%"></span>
+      <span class="mk avg" style="left:${pos(avg)}%"></span><span class="lb avg" style="left:${Math.min(92,Math.max(8,pos(avg)))}%">평균</span></div>
+    <div class="nums">${link(min,"min","Min")}<div class="avg"><span>평균</span><b>${fmtN(avg)}</b></div>${link(max,"max","Max")}</div>`;
 }
 
 /* ── 최신 유튜브 20개 썸네일 띠 (오른쪽 → 왼쪽) ── */
@@ -340,7 +386,7 @@ function renderTicker(){
   requestAnimationFrame(()=>{ tr.style.setProperty("--dur", Math.max(30, tr.scrollWidth/2/60) + "s"); });
 }
 
-function renderAll(){ renderCol("youtube"); renderCol("news"); renderSns(); renderStats(); renderTicker(); }
+function renderAll(){ renderCol("youtube"); renderCol("news"); renderSns(); renderStats(); renderViews(); renderTicker(); }
 
 document.addEventListener("click", e=>{
   const a = e.target.closest("a[data-id]");

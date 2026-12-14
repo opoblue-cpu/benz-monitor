@@ -105,6 +105,14 @@ def _txt(o):
     return "".join(r.get("text", "") for r in o.get("runs", []))
 
 
+def _views_int(text):
+    """'조회수 268,828회' → 268828 (실시간 방송 '명 시청 중'은 제외)"""
+    if not text or "시청" in text:
+        return None
+    d = re.sub(r"[^0-9]", "", text)
+    return int(d) if d else (0 if "없음" in text else None)
+
+
 def _walk(o, out):
     if isinstance(o, dict):
         if "videoRenderer" in o:
@@ -227,7 +235,8 @@ def _fetch_channel_feed(cid):
             ts = time.time()
         out.append({"vid": vid, "title": e.findtext("a:title", namespaces=ns) or "",
                     "channel": e.findtext("a:author/a:name", namespaces=ns) or "", "cid": cid,
-                    "ts": ts, "views": f"조회 {int(views):,}회" if views and views.isdigit() else ""})
+                    "ts": ts, "views": f"조회 {int(views):,}회" if views and views.isdigit() else "",
+                    "view_count": int(views) if views and views.isdigit() else None})
     return out
 
 
@@ -282,6 +291,7 @@ def fetch_youtube(keywords, prev, cfg):
                 add(vid, title, channel, ts, kw, sales, channel_id=cid,
                     duration=_txt(v.get("lengthText")),
                     views=_txt(v.get("shortViewCountText")) or _txt(v.get("viewCountText")),
+                    view_count=_views_int(_txt(v.get("viewCountText"))),
                     live=any("LIVE" in json.dumps(b) for b in v.get("badges", [])))
 
     # 2) 직접 지정한 채널: 검색에 안 걸려도 최근 7일 영상을 모두 가져옴
@@ -299,7 +309,7 @@ def fetch_youtube(keywords, prev, cfg):
             seen.add(f["vid"])
             old = prev.get("y_" + f["vid"])
             add(f["vid"], f["title"], f["channel"], f["ts"], "지정 채널", True,
-                channel_id=cid, views=f["views"], duration=(old or {}).get("duration", ""), live=False)
+                channel_id=cid, views=f["views"], view_count=f["view_count"], duration=(old or {}).get("duration", ""), live=False)
 
     # 3) 이전 수집에서 찾은 영상도 7일간 유지: 검색 결과가 매번 달라도 목록이 줄지 않게
     for pid, p in prev.items():
