@@ -165,6 +165,28 @@ class SalesRule:
         return bool(m and m.group(2) not in NOT_A_NAME)
 
 
+# ── 유튜브에서 아예 뺄 채널·영상 (중고차 등) ──
+DEFAULT_BLOCK_CHANNEL = ["중고", "싼마이카", "알뜰카", "차굴러가유", "헤이딜러", "엔카", "케이카", "K카", "매입"]
+DEFAULT_BLOCK_TITLE = ["중고차", "중고 시세", "중고시세", "매입가", "허위매물", "감가율"]
+MILEAGE = re.compile(r"\d+(\.\d+)?\s*만\s*(km|키로|킬로)", re.I)   # '4만km 탄' 같은 중고 매물 표현
+
+
+class Block:
+    def __init__(self, cfg):
+        b = cfg.get("youtube_block") or {}
+        self.ch = [w.lower() for w in b.get("channel_words", DEFAULT_BLOCK_CHANNEL)]
+        self.title = [w.lower() for w in b.get("title_words", DEFAULT_BLOCK_TITLE)]
+        self.mileage = b.get("block_mileage_titles", True)
+
+    def blocked(self, channel, title, sales):
+        c, t = (channel or "").lower(), (title or "").lower()
+        if any(w in c for w in self.ch):
+            return True
+        if sales:   # 영업사원 영상은 채널 이름으로만 거름 (신차 영상에 '중고차 대비' 같은 말이 나올 수 있음)
+            return False
+        return any(w in t for w in self.title) or bool(self.mileage and MILEAGE.search(title or ""))
+
+
 def _channel_ids(entries):
     """config의 include_channels(채널 ID 'UC…', 핸들 '@…', 채널 주소)를 채널 ID로 바꿉니다."""
     ids = []
@@ -210,6 +232,7 @@ def _fetch_channel_feed(cid):
 def fetch_youtube(keywords, prev, cfg):
     korean_only = cfg.get("korean_only", True)
     rule = SalesRule(cfg)
+    block = Block(cfg)
     sc = cfg.get("sales") or {}
     items, seen = [], set()
 
@@ -246,6 +269,8 @@ def fetch_youtube(keywords, prev, cfg):
                 except Exception:
                     cid, handle = "", ""
                 sales = rule.check(channel, cid, handle)
+                if block.blocked(channel, title, sales):
+                    continue
                 if sales_only and not sales:
                     continue
                 seen.add(vid)
@@ -282,6 +307,8 @@ def fetch_youtube(keywords, prev, cfg):
         if p["ts"] < time.time() - keep:
             continue
         p = dict(p)
+        if block.blocked(p.get("source", ""), p.get("title", ""), rule.check(p.get("source", ""), p.get("channel_id", ""))):
+            continue
         p["sales"] = rule.check(p.get("source", ""), p.get("channel_id", "")) or (p.get("keyword") == "지정 채널" and not rule._hit(rule.exclude, p.get("source", ""), p.get("channel_id", ""), ""))
         items.append(p)
 

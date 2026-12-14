@@ -22,6 +22,14 @@ GitHub에서 `config.json`을 열고 연필(✏️) 버튼을 눌러 `keywords`�
   예: `"include_channels": ["@벤츠김민수", "https://www.youtube.com/@handle"]`
 - **뺄 채널** (`exclude_channels`): 자동 판별이 잘못 잡은 채널 이름이나 `@핸들`을 넣습니다.
 
+## 유튜브에서 빼는 영상 (중고차 등)
+`config.json`의 `youtube_block`에 있는 말이 들어간 영상은 유튜브 칸에 아예 나오지 않습니다.
+- `channel_words`: 채널 이름에 이 말이 있으면 제외 (기본: 중고, 싼마이카, 헤이딜러, 엔카, 매입 등)
+- `title_words`: 제목에 이 말이 있으면 제외 (기본: 중고차, 중고 시세, 매입가, 허위매물 등). 영업사원 영상은 제목으로는 빼지 않습니다.
+- `block_mileage_titles`: "4만km 탄"처럼 주행거리가 적힌 매물 영상 제외
+
+더 빼고 싶은 채널이 보이면 `channel_words`에 그 채널 이름을 넣으면 됩니다.
+
 ## 쓰레드·인스타 연결 (선택)
 저장소 Settings → Secrets and variables → Actions → New repository secret 에 아래 이름으로 넣습니다.
 - `THREADS_TOKEN` — Threads API 토큰 (`threads_basic`, `threads_keyword_search` 권한. 앱 심사 전에는 내 글만 검색됨)
