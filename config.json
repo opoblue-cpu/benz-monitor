@@ -6,7 +6,7 @@
   "sales": {
     "auto_detect": true,
     "extra_search": ["벤츠 출고", "벤츠 프로모션", "벤츠 견적"],
-    "include_channels": [],
+    "include_channels": ["UCqu651im6p1TStNdqu0aTXQ"],
     "exclude_channels": []
   },
   "youtube_block": {
