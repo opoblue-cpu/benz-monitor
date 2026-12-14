@@ -115,7 +115,10 @@ def _walk(o, out):
             _walk(v, out)
 
 
-def fetch_youtube(keywords, prev):
+HANGUL = re.compile(r"[가-힣]")
+
+
+def fetch_youtube(keywords, prev, korean_only=True):
     items, seen = [], set()
     # EgQIAhAB = 오늘 업로드, EgQIAxAB = 이번 주 업로드
     for kw in keywords:
@@ -132,12 +135,16 @@ def fetch_youtube(keywords, prev):
                 if not vid or vid in seen:
                     continue
                 seen.add(vid)
+                title, channel = _txt(v.get("title")), _txt(v.get("ownerText"))
+                # GitHub 서버는 미국에 있어 영어 영상이 섞여 들어옴 → 제목·채널에 한글이 있는 영상만
+                if korean_only and not (HANGUL.search(title) or HANGUL.search(channel)):
+                    continue
                 pub = _txt(v.get("publishedTimeText"))
                 old = prev.get("y_" + vid)
                 ts = old["ts"] if old else (rel_to_ts(pub) or time.time())
                 items.append({
                     "id": "y_" + vid, "type": "youtube",
-                    "title": _txt(v.get("title")), "source": _txt(v.get("ownerText")),
+                    "title": title, "source": channel,
                     "url": f"https://www.youtube.com/watch?v={vid}",
                     "thumb": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg",
                     "duration": _txt(v.get("lengthText")),
@@ -208,7 +215,7 @@ def run(out_dir, prev_base=None):
     out.mkdir(parents=True, exist_ok=True)
     jobs = {
         "news": lambda: {"items": fetch_news(keywords)},
-        "youtube": lambda: {"items": fetch_youtube(keywords, load_prev(prev_base, "youtube"))},
+        "youtube": lambda: {"items": fetch_youtube(keywords, load_prev(prev_base, "youtube"), cfg.get("korean_only", True))},
         "threads": lambda: fetch_threads(keywords),
         "instagram": lambda: fetch_instagram(hashtags),
     }

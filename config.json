@@ -1,5 +1,6 @@
 {
   "keywords": ["벤츠", "메르세데스-벤츠"],
   "hashtags": ["벤츠", "메르세데스벤츠", "mercedesbenz"],
-  "interval_min": 10
+  "interval_min": 10,
+  "korean_only": true
 }

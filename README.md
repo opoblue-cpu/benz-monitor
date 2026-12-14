@@ -10,7 +10,7 @@ GitHub Actions가 약 10분마다 소식을 모아 GitHub Pages에 올리고, �
 - `.github/workflows/update.yml` — 10분마다 수집하고 페이지를 올리는 자동 실행 설정
 
 ## 키워드 바꾸기
-GitHub에서 `config.json`을 열고 연필(✏️) 버튼을 눌러 `keywords`를 고친 뒤 Commit 하면 됩니다. 화면 위쪽 키워드 칩은 눌러서 켜고 끄는 필터입니다.
+GitHub에서 `config.json`을 열고 연필(✏️) 버튼을 눌러 `keywords`를 고친 뒤 Commit 하면 됩니다. `korean_only`를 `false`로 바꾸면 영어 등 해외 영상도 함께 나옵니다. 화면 위쪽 키워드 칩은 눌러서 켜고 끄는 필터입니다.
 
 ## 쓰레드·인스타 연결 (선택)
 저장소 Settings → Secrets and variables → Actions → New repository secret 에 아래 이름으로 넣습니다.
