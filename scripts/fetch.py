@@ -20,6 +20,7 @@ import time
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -39,18 +40,24 @@ def http_get(url, timeout=15):
         return r.read().decode("utf-8", errors="replace")
 
 
-def load_prev(prev_base, name):
-    """이전에 수집한 결과. 유튜브의 '3시간 전' 같은 상대 시간을 처음 본 시각으로 고정하는 데 씁니다."""
+def load_raw(prev_base, name):
+    """이전에 만든 data/<name>.json 전체. 없으면 {}."""
     if not prev_base:
         return {}
     try:
+        prev_base = str(prev_base)
         if prev_base.startswith("http"):
             raw = http_get(f"{prev_base.rstrip('/')}/{name}.json?t={int(time.time())}")
         else:
             raw = (Path(prev_base) / f"{name}.json").read_text(encoding="utf-8")
-        return {x["id"]: x for x in json.loads(raw).get("items", [])}
+        return json.loads(raw)
     except Exception:
         return {}
+
+
+def load_prev(prev_base, name):
+    """이전에 수집한 결과. 유튜브의 '3시간 전' 같은 상대 시간을 처음 본 시각으로 고정하는 데 씁니다."""
+    return {x["id"]: x for x in load_raw(prev_base, name).get("items", []) if "id" in x}
 
 
 # ───────────────────────── 뉴스 (Google 뉴스 RSS) ─────────────────────────
@@ -137,8 +144,12 @@ DEFAULT_OTHER_BRANDS = ["아우디", "audi", "bmw", "볼보", "제네시스", "�
 BENZ_WORD = re.compile(r"벤츠|benz|메르세데스|mercedes|amg", re.I)
 # '벤츠 홍길동', '송파벤츠김동언', 'BENZ강도빈' 처럼 벤츠 바로 뒤에 사람 이름이 붙는 채널
 NAME_AFTER_BRAND = re.compile(r"(벤츠|BENZ|Benz|benz|메르세데스)\s*([가-힣]{2,3})(?![가-힣])")
+# 채널 이름에 '벤츠'가 있을 때만 영업사원 표시로 보는 말 (단독으로 쓰면 '대리운전'처럼 엉뚱하게 걸림)
+BENZ_SALES_WORDS = ["대리", "주임", "전시장", "출고일기", "입니다"]
+NAME_AFTER_BRAND_SEP = re.compile(r"(벤츠|BENZ|Benz|benz)\s*[_|·\-]?\s*([가-힣]{2,3})(입니다)?(?![가-힣])")
 NOT_A_NAME = {"오너", "매니아", "마니아", "정보", "리뷰", "중고", "중고차", "공식", "코리아", "클럽", "동호회",
-              "연구소", "이야기", "채널", "뉴스", "라이프", "갤러리", "전문", "수입차", "모음", "사랑", "튜닝"}
+              "연구소", "이야기", "채널", "뉴스", "라이프", "갤러리", "전문", "수입차", "모음", "사랑", "튜닝",
+              "마켓", "속보", "오너들", "매거진", "스토리"}
 
 
 def _norm(s):
@@ -171,7 +182,9 @@ class SalesRule:
             return False
         if any(w.lower() in (name or "").lower() for w in self.words):
             return True
-        m = NAME_AFTER_BRAND.search(name or "")
+        if BENZ_WORD.search(name or "") and any(w in (name or "").replace("대리운전", "") for w in BENZ_SALES_WORDS):
+            return True
+        m = NAME_AFTER_BRAND.search(name or "") or NAME_AFTER_BRAND_SEP.search(name or "")
         return bool(m and m.group(2) not in NOT_A_NAME)
 
 
@@ -244,7 +257,63 @@ def _fetch_channel_feed(cid):
     return out
 
 
-def fetch_youtube(keywords, prev, cfg):
+# ───────────── 이름에 '벤츠'가 들어간 채널 자동 찾기 ─────────────
+def _walk_channels(o, acc):
+    if isinstance(o, dict):
+        c = o.get("channelRenderer")
+        if c and c.get("channelId"):
+            acc[c["channelId"]] = _txt(c.get("title"))
+        for v in o.values():
+            _walk_channels(v, acc)
+    elif isinstance(o, list):
+        for v in o:
+            _walk_channels(v, acc)
+
+
+class ChannelFinder:
+    """유튜브 채널 검색(일반 검색 화면)과 영상 검색 결과에서 이름에 name_words가 들어간 채널을 모읍니다.
+    찾은 채널은 data/channels.json 에 남겨 다음 수집 때 이어서 씁니다 (목록이 계속 늘어남)."""
+
+    def __init__(self, cfg, prev_raw):
+        d = cfg.get("channel_discovery") or {}
+        self.on = d.get("enabled", True)
+        self.words = [w.lower() for w in d.get("name_words", ["벤츠", "benz"])]
+        self.queries = d.get("queries", ["벤츠"])
+        self.every = d.get("every_min", 60) * 60
+        self.searched_at = prev_raw.get("searched_at", 0)
+        self.ch = {x["id"]: x for x in prev_raw.get("items", []) if "id" in x}
+
+    def match(self, name):
+        n = (name or "").lower()
+        return any(w in n for w in self.words)
+
+    def note(self, cid, name):
+        """영상 검색 결과에서 본 채널도 이름이 맞으면 목록에 추가"""
+        if self.on and cid and cid.startswith("UC") and self.match(name):
+            old = self.ch.get(cid)
+            self.ch[cid] = {"id": cid, "name": name, "found": old["found"] if old else time.time()}
+
+    def search(self):
+        if not self.on or time.time() - self.searched_at < self.every:
+            return
+        for q in self.queries:
+            try:
+                html = http_get("https://www.youtube.com/results?search_query=" + urllib.parse.quote(q)
+                                + "&sp=EgIQAg%253D%253D&hl=ko&gl=KR&persist_hl=1&persist_gl=1")
+                m = re.search(r"var ytInitialData = (\{.*?\});</script>", html, re.S)
+                acc = {}
+                _walk_channels(json.loads(m.group(1)), acc)
+            except Exception:
+                continue
+            for cid, name in acc.items():
+                self.note(cid, name)
+        self.searched_at = time.time()
+
+    def dump(self):
+        return {"searched_at": self.searched_at, "items": sorted(self.ch.values(), key=lambda x: x["name"])}
+
+
+def fetch_youtube(keywords, prev, cfg, finder=None):
     korean_only = cfg.get("korean_only", True)
     rule = SalesRule(cfg)
     block = Block(cfg)
@@ -283,6 +352,8 @@ def fetch_youtube(keywords, prev, cfg):
                     cid, handle = be.get("browseId", ""), be.get("canonicalBaseUrl", "").lstrip("/")
                 except Exception:
                     cid, handle = "", ""
+                if finder:
+                    finder.note(cid, channel)
                 sales = rule.check(channel, cid, handle)
                 if block.blocked(channel, title, sales, cid):
                     continue
@@ -299,20 +370,40 @@ def fetch_youtube(keywords, prev, cfg):
                     live=any("LIVE" in json.dumps(b) for b in v.get("badges", [])))
 
     # 2) 직접 지정한 채널: 검색에 안 걸려도 최근 7일 영상을 모두 가져옴
+    #    + 이름에 '벤츠'가 들어간 채널(자동으로 찾은 것)도 최근 7일 영상을 모두 가져옴
     week = time.time() - 7 * 86400
-    for cid in _channel_ids(sc.get("include_channels", [])):
+    pinned = _channel_ids(sc.get("include_channels", []))
+    found = []
+    if finder:
+        finder.search()
+        found = [c for c in finder.ch if c not in pinned]
+
+    def feed_of(cid):
         try:
-            feed = _fetch_channel_feed(cid)
+            return cid, _fetch_channel_feed(cid)
         except Exception:
-            continue
+            return cid, []
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        feeds = list(ex.map(feed_of, pinned + found))
+    for cid, feed in feeds:
+        is_pinned = cid in pinned
         for f in feed:
             if f["vid"] in seen or f["ts"] < week:
                 continue
-            if rule._hit(rule.exclude, f["channel"], cid, ""):
-                continue
+            if is_pinned:
+                if rule._hit(rule.exclude, f["channel"], cid, ""):
+                    continue
+                sales = True
+            else:
+                if korean_only and not (HANGUL.search(f["title"]) or HANGUL.search(f["channel"])):
+                    continue
+                sales = rule.check(f["channel"], cid, "")
+                if block.blocked(f["channel"], f["title"], sales, cid):
+                    continue
             seen.add(f["vid"])
             old = prev.get("y_" + f["vid"])
-            add(f["vid"], f["title"], f["channel"], f["ts"], "지정 채널", True,
+            add(f["vid"], f["title"], f["channel"], f["ts"], "지정 채널" if is_pinned else "벤츠 채널", sales,
                 channel_id=cid, views=f["views"], view_count=f["view_count"], duration=(old or {}).get("duration", ""), live=False)
 
     # 3) 이전 수집에서 찾은 영상도 7일간 유지: 검색 결과가 매번 달라도 목록이 줄지 않게
@@ -329,10 +420,10 @@ def fetch_youtube(keywords, prev, cfg):
         items.append(p)
 
     items.sort(key=lambda x: -x["ts"])
-    # 최근 7일 영상만, 일반 영상은 최대 250개
+    # 최근 7일 영상만, 일반 영상은 최대 400개
     week_ago = time.time() - 7 * 86400
     items = [x for x in items if x["ts"] >= week_ago]
-    general = [x for x in items if not x["sales"]][:250]
+    general = [x for x in items if not x["sales"]][:400]
     return sorted(general + [x for x in items if x["sales"]], key=lambda x: -x["ts"])
 
 
@@ -393,9 +484,10 @@ def run(out_dir, prev_base=None):
     hashtags = cfg.get("hashtags") or ["벤츠"]
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    finder = ChannelFinder(cfg, load_raw(prev_base, "channels"))
     jobs = {
         "news": lambda: {"items": fetch_news(keywords)},
-        "youtube": lambda: {"items": fetch_youtube(keywords, load_prev(prev_base, "youtube"), cfg)},
+        "youtube": lambda: {"items": fetch_youtube(keywords, load_prev(prev_base, "youtube"), cfg, finder)},
         "threads": lambda: fetch_threads(keywords),
         "instagram": lambda: fetch_instagram(hashtags),
     }
@@ -408,6 +500,8 @@ def run(out_dir, prev_base=None):
             data = {"items": sorted(old.values(), key=lambda x: -x["ts"]), "error": f"{type(e).__name__}: {e}"}
         status[name] = len(data.get("items", [])) if not data.get("error") else "실패: " + data["error"]
         (out / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    (out / "channels.json").write_text(json.dumps(finder.dump(), ensure_ascii=False), encoding="utf-8")
+    status["channels"] = len(finder.ch)
     meta = {"generated_at": time.time(), "keywords": keywords, "hashtags": hashtags,
             "interval_min": cfg.get("interval_min", 10)}
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")

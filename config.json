@@ -9,6 +9,12 @@
     "include_channels": ["UCqu651im6p1TStNdqu0aTXQ"],
     "exclude_channels": []
   },
+  "channel_discovery": {
+    "enabled": true,
+    "name_words": ["벤츠", "benz"],
+    "queries": ["벤츠", "벤츠 딜러", "벤츠 과장", "벤츠 차장", "벤츠 부장", "벤츠 팀장", "벤츠 대리", "벤츠 출고", "벤츠 프로모션", "벤츠 공식딜러", "벤츠 전시장", "벤츠 한성자동차"],
+    "every_min": 60
+  },
   "youtube_block": {
     "channels": ["UCihytZV7O6jswS0Elj6oeZQ", "한성자동차"],
     "channel_words": ["중고", "싼마이카", "알뜰카", "차굴러가유", "헤이딜러", "엔카", "케이카", "K카", "매입"],

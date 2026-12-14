@@ -22,6 +22,13 @@ GitHub에서 `config.json`을 열고 연필(✏️) 버튼을 눌러 `keywords`�
   예: `"include_channels": ["@벤츠김민수", "https://www.youtube.com/@handle"]`
 - **뺄 채널** (`exclude_channels`): 자동 판별이 잘못 잡은 채널 이름이나 `@핸들`을 넣습니다.
 
+## 이름에 '벤츠'가 들어간 채널 자동 찾기
+`config.json`의 `channel_discovery`가 켜져 있으면, 채널 이름에 `name_words`(기본: 벤츠, benz)가 들어간 채널을 자동으로 찾아 최근 7일 영상을 모두 가져옵니다.
+- 1시간마다(`every_min`) 유튜브 채널 검색을 `queries`의 검색어로 돌려 채널을 찾고, 영상 검색 결과에 나온 채널도 함께 모읍니다.
+- 찾은 채널 목록은 `data/channels.json`에 남아 다음 수집 때 이어서 쓰므로 계속 늘어납니다.
+- 찾은 채널도 아래 제외 규칙(중고차, `channels`)은 그대로 적용됩니다. 영업사원 표시는 채널 이름 규칙으로 정합니다.
+- 이름에 '벤츠'가 없는 채널(예: 압구정벤츠처럼 검색에 잘 안 잡히는 채널 포함)은 `sales.include_channels`에 넣으면 됩니다.
+
 ## 유튜브에서 빼는 영상 (중고차 등)
 `config.json`의 `youtube_block`에 있는 말이 들어간 영상은 유튜브 칸에 아예 나오지 않습니다.
 - `channel_words`: 채널 이름에 이 말이 있으면 제외 (기본: 중고, 싼마이카, 헤이딜러, 엔카, 매입 등)
