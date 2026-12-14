@@ -310,7 +310,8 @@ class ChannelFinder:
         self.searched_at = time.time()
 
     def dump(self):
-        return {"searched_at": self.searched_at, "items": sorted(self.ch.values(), key=lambda x: x["name"])}
+        return {"searched_at": self.searched_at, "feed_fail": getattr(self, "feed_fail", 0),
+                "feed_err": getattr(self, "feed_err", ""), "items": sorted(self.ch.values(), key=lambda x: x["name"])}
 
 
 def fetch_youtube(keywords, prev, cfg, finder=None):
@@ -378,14 +379,23 @@ def fetch_youtube(keywords, prev, cfg, finder=None):
         finder.search()
         found = [c for c in finder.ch if c not in pinned]
 
-    def feed_of(cid):
-        try:
-            return cid, _fetch_channel_feed(cid)
-        except Exception:
-            return cid, []
+    fails = []
 
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    def feed_of(cid):
+        for i in range(3):   # 유튜브가 가끔 빈 응답·오류를 줌 → 조금 쉬었다가 다시
+            try:
+                return cid, _fetch_channel_feed(cid)
+            except Exception as e:
+                err = f"{type(e).__name__}: {e}"
+                time.sleep(1.5 * (i + 1))
+        fails.append(err)
+        return cid, []
+
+    with ThreadPoolExecutor(max_workers=4) as ex:
         feeds = list(ex.map(feed_of, pinned + found))
+    if finder:
+        finder.feed_fail = len(fails)
+        finder.feed_err = fails[0][:120] if fails else ""
     for cid, feed in feeds:
         is_pinned = cid in pinned
         for f in feed:
@@ -502,6 +512,9 @@ def run(out_dir, prev_base=None):
         (out / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     (out / "channels.json").write_text(json.dumps(finder.dump(), ensure_ascii=False), encoding="utf-8")
     status["channels"] = len(finder.ch)
+    status["feed_fail"] = getattr(finder, "feed_fail", 0)
+    if getattr(finder, "feed_err", ""):
+        status["feed_err"] = finder.feed_err
     meta = {"generated_at": time.time(), "keywords": keywords, "hashtags": hashtags,
             "interval_min": cfg.get("interval_min", 10)}
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
