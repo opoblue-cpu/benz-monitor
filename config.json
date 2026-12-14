@@ -10,6 +10,7 @@
     "exclude_channels": []
   },
   "youtube_block": {
+    "channels": ["UCihytZV7O6jswS0Elj6oeZQ", "한성자동차"],
     "channel_words": ["중고", "싼마이카", "알뜰카", "차굴러가유", "헤이딜러", "엔카", "케이카", "K카", "매입"],
     "title_words": ["중고차", "중고 시세", "중고시세", "매입가", "허위매물", "감가율"],
     "block_mileage_titles": true

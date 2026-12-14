@@ -28,7 +28,9 @@ GitHub에서 `config.json`을 열고 연필(✏️) 버튼을 눌러 `keywords`�
 - `title_words`: 제목에 이 말이 있으면 제외 (기본: 중고차, 중고 시세, 매입가, 허위매물 등). 영업사원 영상은 제목으로는 빼지 않습니다.
 - `block_mileage_titles`: "4만km 탄"처럼 주행거리가 적힌 매물 영상 제외
 
-더 빼고 싶은 채널이 보이면 `channel_words`에 그 채널 이름을 넣으면 됩니다.
+- `channels`: 이 채널은 통째로 제외. 채널 이름이 정확히 같거나 채널 ID(UC…)가 같을 때만 빠집니다 (지금: 한성자동차 공식 채널). 이름에 같은 말이 들어간 영업사원 개인 채널은 그대로 나옵니다.
+
+더 빼고 싶은 채널이 보이면 `channels`에 그 채널 이름을 넣으면 됩니다. 이름에 특정 말이 들어간 채널을 모두 빼려면 `channel_words`에 넣으세요.
 
 ## 쓰레드·인스타 연결 (선택)
 저장소 Settings → Secrets and variables → Actions → New repository secret 에 아래 이름으로 넣습니다.

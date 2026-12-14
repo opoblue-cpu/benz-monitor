@@ -187,9 +187,13 @@ class Block:
         self.ch = [w.lower() for w in b.get("channel_words", DEFAULT_BLOCK_CHANNEL)]
         self.title = [w.lower() for w in b.get("title_words", DEFAULT_BLOCK_TITLE)]
         self.mileage = b.get("block_mileage_titles", True)
+        # 채널 하나를 통째로 뺌: 채널 이름이 정확히 같거나 채널 ID(UC…)가 같을 때만 (영업사원 개인 채널은 안 건드림)
+        self.exact = {(w or "").strip().lower() for w in b.get("channels", [])}
 
-    def blocked(self, channel, title, sales):
+    def blocked(self, channel, title, sales, cid=""):
         c, t = (channel or "").lower(), (title or "").lower()
+        if c.strip() in self.exact or (cid and cid.lower() in self.exact):
+            return True
         if any(w in c for w in self.ch):
             return True
         if sales:   # 영업사원 영상은 채널 이름으로만 거름 (신차 영상에 '중고차 대비' 같은 말이 나올 수 있음)
@@ -280,7 +284,7 @@ def fetch_youtube(keywords, prev, cfg):
                 except Exception:
                     cid, handle = "", ""
                 sales = rule.check(channel, cid, handle)
-                if block.blocked(channel, title, sales):
+                if block.blocked(channel, title, sales, cid):
                     continue
                 if sales_only and not sales:
                     continue
@@ -319,7 +323,7 @@ def fetch_youtube(keywords, prev, cfg):
         if p["ts"] < time.time() - keep:
             continue
         p = dict(p)
-        if block.blocked(p.get("source", ""), p.get("title", ""), rule.check(p.get("source", ""), p.get("channel_id", ""))):
+        if block.blocked(p.get("source", ""), p.get("title", ""), rule.check(p.get("source", ""), p.get("channel_id", "")), p.get("channel_id", "")):
             continue
         p["sales"] = rule.check(p.get("source", ""), p.get("channel_id", "")) or (p.get("keyword") == "지정 채널" and not rule._hit(rule.exclude, p.get("source", ""), p.get("channel_id", ""), ""))
         items.append(p)
