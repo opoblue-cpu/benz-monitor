@@ -70,7 +70,7 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 .colhead .stat{display:flex;gap:.6em;align-items:center;font-size:.72em;color:var(--muted)}
 .nb{background:var(--new);color:#000;font-weight:800;border-radius:99px;padding:.05em .5em;display:none}
 .nb.show{display:inline-block}
-.scroll{flex:1;overflow-y:auto;padding:.3em .8em 1.5em;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.scroll{flex:1;overflow-y:auto;padding:.8em .8em 1.5em;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .sec{font-size:.66em;color:var(--dim);letter-spacing:.08em;margin:1em .1em .45em;font-weight:700;grid-column:1/-1}
 #list-youtube{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:max-content;gap:.6em;align-content:start}
 #list-youtube .yt{margin-bottom:0}
@@ -248,10 +248,7 @@ function renderCol(type){
   tb.textContent = (type==="youtube"?"유튜브":"뉴스") + (nNew?` · NEW ${nNew}`:"");
 
   let html = S.err[type] ? `<div class="err">⚠ 불러오기 실패: ${esc(S.err[type])}</div>` : "";
-  let cur = "";
   for (const x of list){
-    const b = bucket(x.ts);
-    if (b!==cur){ html += `<div class="sec">${b}</div>`; cur=b; }
     html += type==="youtube" ? ytCard(x) : nwCard(x);
   }
   if (!list.length && !S.err[type]) html = `<div class="empty">${S.loading?"불러오는 중…":"표시할 소식이 없습니다."}</div>`;
