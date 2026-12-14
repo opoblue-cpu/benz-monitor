@@ -57,12 +57,14 @@ def load_prev(prev_base, name):
 def fetch_news(keywords):
     items, seen = [], set()
     for kw in keywords:
-        q = urllib.parse.quote(f'"{kw}" when:2d')
+        q = urllib.parse.quote(f'"{kw}" when:7d')
         root = ET.fromstring(http_get(f"https://news.google.com/rss/search?q={q}&hl=ko&gl=KR&ceid=KR:ko"))
         for it in root.iter("item"):
             title = (it.findtext("title") or "").strip()
             src_el = it.find("source")
             source = src_el.text.strip() if src_el is not None and src_el.text else ""
+            if source.startswith("http"):   # 언론사 이름 대신 주소가 오는 경우 → 도메인만
+                source = re.sub(r"^https?://(www\.)?", "", source).split("/")[0]
             if source and title.endswith(" - " + source):
                 title = title[: -len(" - " + source)]
             key = re.sub(r"\W", "", title)[:40]
@@ -77,7 +79,7 @@ def fetch_news(keywords):
                           "title": title, "source": source, "url": it.findtext("link"),
                           "ts": ts, "keyword": kw})
     items.sort(key=lambda x: -x["ts"])
-    return items[:80]
+    return items[:200]
 
 
 # ───────────────────────── 유튜브 (검색 결과 페이지) ─────────────────────────
@@ -299,11 +301,11 @@ def fetch_youtube(keywords, prev, cfg):
             add(f["vid"], f["title"], f["channel"], f["ts"], "지정 채널", True,
                 channel_id=cid, views=f["views"], duration=(old or {}).get("duration", ""), live=False)
 
-    # 3) 이전 수집에서 찾은 영상도 유지 (영업사원 7일, 일반 3일): 검색 결과가 매번 달라도 목록이 줄지 않게
+    # 3) 이전 수집에서 찾은 영상도 7일간 유지: 검색 결과가 매번 달라도 목록이 줄지 않게
     for pid, p in prev.items():
         if p.get("type") != "youtube" or p["id"] in {x["id"] for x in items}:
             continue
-        keep = 7 * 86400 if p.get("sales") else 3 * 86400
+        keep = 7 * 86400
         if p["ts"] < time.time() - keep:
             continue
         p = dict(p)
@@ -313,8 +315,10 @@ def fetch_youtube(keywords, prev, cfg):
         items.append(p)
 
     items.sort(key=lambda x: -x["ts"])
-    # 일반 영상은 최근 80개, 영업사원 영상은 기간 안이면 모두 유지
-    general = [x for x in items if not x["sales"]][:80]
+    # 최근 7일 영상만, 일반 영상은 최대 250개
+    week_ago = time.time() - 7 * 86400
+    items = [x for x in items if x["ts"] >= week_ago]
+    general = [x for x in items if not x["sales"]][:250]
     return sorted(general + [x for x in items if x["sales"]], key=lambda x: -x["ts"])
 
 
