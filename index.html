@@ -68,6 +68,9 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 .vbar .nums b{font-size:1.15em;font-variant-numeric:tabular-nums}
 .vbar .nums .avg b{color:var(--new)}
 .vbar .nums a:hover b{text-decoration:underline}
+.yt .pph{position:absolute;right:.35em;top:.35em;background:rgba(0,0,0,.82);color:#fff;font-size:.62em;font-weight:800;
+  padding:.12em .45em;border-radius:.3em;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.yt .pph.hot{background:var(--new);color:#000}
 /* Max 채널 이름 */
 .vbar .nums .max em{display:block;font-style:normal;font-size:.7em;color:var(--text);opacity:.85;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto}
 /* 최근 7일 조회수 TOP 5 */
@@ -259,13 +262,21 @@ function renderKw(){
 const shown = list => list.filter(x=>!S.off.has(x.keyword));
 
 /* ── 칸 그리기 ── */
+/* PPM = 시간당 조회수 (조회수 ÷ 올라온 뒤 지난 시간). 올라온 지 1시간 안 된 영상은 1시간으로 계산 */
+function pph(x){
+  const v = viewsOf(x);
+  if (v==null || x.live) return "";
+  const h = Math.max(1, (Date.now()/1000 - x.ts)/3600);
+  const r = v/h, t = r>=10000 ? fmtN(Math.round(r)) : r>=100 ? Math.round(r).toLocaleString() : r>=10 ? r.toFixed(0) : r.toFixed(1);
+  return `<span class="pph${r>=1000?" hot":""}" title="시간당 조회수">PPM ${t}</span>`;
+}
 function ytCard(x){
   const n = isNew(x);
   const views = x.views ? (/조회/.test(x.views) ? x.views : "조회 " + x.views) : "";
   return `<a class="yt ${S.fresh.has(x.id)?"fresh":""}" data-id="${esc(x.id)}" href="${esc(x.url)}" target="_blank" rel="noopener">
     <div class="th"><img loading="lazy" src="${esc(x.thumb)}" alt="">
       ${x.live?'<span class="lv">LIVE</span>':(n?'<span class="new newtag">NEW</span>':"")}
-      ${x.duration?`<span class="dur">${esc(x.duration)}</span>`:""}</div>
+      ${x.duration?`<span class="dur">${esc(x.duration)}</span>`:""}${pph(x)}</div>
     <div class="bd"><div class="ttl">${esc(x.title)}</div>
       <div class="meta">${x.sales&&S.ytMode==="all"?'<span class="sl">영업</span>':""}<span class="ch">${esc(x.source)}</span><span>· ${rel(x.ts)}</span>${views?`<span>· ${esc(views)}</span>`:""}</div></div></a>`;
 }
