@@ -106,7 +106,7 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 .nb.show{display:inline-block}
 .scroll{flex:1;overflow-y:auto;padding:.8em .8em 1.5em;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .sec{font-size:.66em;color:var(--dim);letter-spacing:.08em;margin:1em .1em .45em;font-weight:700;grid-column:1/-1}
-#list-youtube{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:max-content;gap:.8em;align-content:start}
+#list-youtube{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:max-content;gap:.55em;align-content:start}
 #list-youtube .yt{margin-bottom:0}
 #list-youtube .empty,#list-youtube .err{grid-column:1/-1}
 
@@ -115,13 +115,13 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 .yt:hover{background:var(--panel2);border-color:#3a3f47}
 .yt .th{position:relative;aspect-ratio:16/9;background:#000}
 .yt .th img{width:100%;height:100%;object-fit:cover;display:block}
-.yt .dur{position:absolute;right:.45em;bottom:.45em;background:rgba(0,0,0,.82);font-size:.72em;padding:.1em .4em;border-radius:.25em;font-weight:600}
+.yt .dur{position:absolute;right:.35em;bottom:.35em;background:rgba(0,0,0,.82);font-size:.6em;padding:.1em .4em;border-radius:.25em;font-weight:600}
 .yt .lv{position:absolute;left:.4em;top:.4em;background:#d7261e;font-size:.62em;font-weight:800;padding:.1em .4em;border-radius:.25em}
 .yt .newtag{position:absolute;left:.4em;top:.4em}
-.yt .bd{min-width:0;padding:.6em .75em .7em}
-.yt .ttl{font-size:.95em;line-height:1.4;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
-.yt .meta{display:flex;gap:.4em;font-size:.72em;color:var(--muted);margin-top:.35em;flex-wrap:wrap}
-.yt .meta .ch{color:var(--text);opacity:.85;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yt .bd{min-width:0;padding:.4em .5em .45em}
+.yt .ttl{font-size:.76em;line-height:1.35;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.yt .meta{display:flex;gap:.3em;font-size:.6em;color:var(--muted);margin-top:.25em;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+.yt .meta .ch{color:var(--text);opacity:.85;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* 뉴스 카드: 텍스트 리스트 */
 .nw{display:block;padding:.5em .6em;border-bottom:1px solid var(--line);border-radius:.4em;transition:background .2s}
