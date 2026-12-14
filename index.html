@@ -68,29 +68,25 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 .vbar .nums b{font-size:1.15em;font-variant-numeric:tabular-nums}
 .vbar .nums .avg b{color:var(--new)}
 .vbar .nums a:hover b{text-decoration:underline}
-/* 최신 유튜브 20개 썸네일 띠 (오른쪽 → 왼쪽) */
-.ticker{margin-top:.65em}
-.tk-head{display:flex;align-items:center;gap:.5em;font-size:.72em;color:var(--muted);margin-bottom:.4em}
-.tk-head b{background:#d7261e;color:#fff;padding:.12em .55em;border-radius:.3em;letter-spacing:.04em}
-.tk-head small{color:var(--dim)}
-.ticker .win{overflow:hidden;position:relative;
-  -webkit-mask-image:linear-gradient(90deg,transparent,#000 1.5%,#000 98.5%,transparent);mask-image:linear-gradient(90deg,transparent,#000 1.5%,#000 98.5%,transparent)}
-.ticker .track{display:flex;width:max-content;will-change:transform;animation:tick var(--dur,120s) linear infinite}
-.ticker:hover .track{animation-play-state:paused}
-@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-.tc{flex:0 0 auto;width:15em;margin-right:.7em;background:var(--panel);border:1px solid var(--line);border-radius:.6em;overflow:hidden;transition:border-color .2s}
-.tc:hover{border-color:#5a616b}
-.tc .im{position:relative;aspect-ratio:16/9;background:#000}
-.tc .im img{width:100%;height:100%;object-fit:cover;display:block}
-.tc .no{position:absolute;left:.35em;top:.3em;background:rgba(0,0,0,.75);color:#fff;font-weight:800;font-size:.75em;padding:.05em .45em;border-radius:.3em}
-.tc .bg{position:absolute;right:.35em;top:.3em;display:flex;gap:.25em}
-.tc .bg span{font-size:.62em;font-weight:800;padding:.1em .4em;border-radius:.25em}
-.tc .bg .n{background:var(--new);color:#000}
-.tc .bg .s{background:#2a3a55;color:#9cc3ff}
-.tc .dur{position:absolute;right:.35em;bottom:.3em;background:rgba(0,0,0,.82);font-size:.6em;padding:.1em .4em;border-radius:.25em;font-weight:600}
-.tc .tx{padding:.4em .55em .5em}
-.tc .tt{font-size:.74em;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all;min-height:2.7em}
-.tc .mt{font-size:.58em;color:var(--muted);margin-top:.25em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Max 채널 이름 */
+.vbar .nums .max em{display:block;font-style:normal;font-size:.7em;color:var(--text);opacity:.85;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto}
+/* 최근 7일 조회수 TOP 5 */
+.top5{margin-top:.65em}
+.top5 .hd{display:flex;align-items:center;gap:.5em;font-size:.72em;color:var(--muted);margin-bottom:.4em}
+.top5 .hd b{background:var(--new);color:#000;padding:.12em .55em;border-radius:.3em}
+.top5 .row{display:grid;grid-template-columns:repeat(5,1fr);gap:.5em}
+.t5{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:.6em;overflow:hidden;min-width:0;transition:border-color .2s}
+.t5:hover{border-color:#5a616b}
+.t5 .im{position:relative;aspect-ratio:16/9;background:#000}
+.t5 .im img{width:100%;height:100%;object-fit:cover;display:block}
+.t5 .rk{position:absolute;left:.35em;top:.35em;width:1.8em;height:1.8em;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:.85em;
+  background:#30343b;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+.t5.r1 .rk{background:#f5c518;color:#000}.t5.r2 .rk{background:#c9cdd3;color:#000}.t5.r3 .rk{background:#cd8a4e;color:#000}
+.t5.r1{border-color:#8a7414}
+.t5 .tx{padding:.4em .5em .45em;min-width:0}
+.t5 .who{font-size:.74em;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t5 .vw{display:flex;align-items:baseline;justify-content:space-between;gap:.3em;font-size:.82em;font-weight:900;color:var(--new);font-variant-numeric:tabular-nums;margin-top:.1em}
+.t5 .vw small{font-size:.68em;color:var(--dim);font-weight:600;white-space:nowrap}
 
 /* 모바일용 탭 (좁은 화면에서만) */
 .tabs{display:none;gap:.4em;padding:.6em 1em 0}
@@ -192,8 +188,7 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
     </div>
   </div>
   <div class="vbar" id="vbar"></div>
-  <div class="ticker"><div class="tk-head"><b>최신 유튜브 20</b><span id="tkmode"></span><small>· 마우스를 올리면 멈춥니다</small></div>
-    <div class="win"><div class="track" id="track"></div></div></div>
+  <div class="top5"><div class="hd"><b>최근 7일 조회수 TOP 5</b><span id="t5mode"></span></div><div class="row" id="t5row"></div></div>
 </header>
 
 <div class="tabs" id="tabs">
@@ -319,7 +314,7 @@ function renderSns(){
 function setYtMode(m){
   S.ytMode=m; localStorage.setItem("bm_ytmode",m);
   document.querySelectorAll("#ytmode button").forEach(b=>b.classList.toggle("on", b.dataset.m===m));
-  $("list-youtube").scrollTop=0; renderCol("youtube"); renderViews(); renderTicker();
+  $("list-youtube").scrollTop=0; renderCol("youtube"); renderViews();
 }
 document.querySelectorAll("#ytmode button").forEach(b=>b.onclick=()=>setYtMode(b.dataset.m));
 /* ── 오늘 / 7일 개수 ── */
@@ -348,45 +343,33 @@ function renderViews(){
   if (S.ytMode==="sales") yt = yt.filter(x=>x.sales);
   const vs = yt.map(x=>({x, v:viewsOf(x)})).filter(o=>o.v!=null);
   const box = $("vbar");
-  if (!vs.length){ box.innerHTML = `<div class="vt">최근 7일 조회수<small>데이터 없음</small></div>`; return; }
+  if (!vs.length){ box.innerHTML = `<div class="vt">최근 7일 조회수<small>데이터 없음</small></div>`; renderTop5([]); return; }
   const min = vs.reduce((a,b)=>b.v<a.v?b:a), max = vs.reduce((a,b)=>b.v>a.v?b:a);
   const avg = Math.round(vs.reduce((t,o)=>t+o.v,0)/vs.length);
   // 조회수 차이가 매우 커서 로그 눈금으로 위치 표시
   const L = v => Math.log10(v+1), lo = L(min.v), hi = L(max.v);
   const pos = v => hi>lo ? ((L(v)-lo)/(hi-lo)*100) : 50;
-  const link = (o,cls,nm)=>`<a class="${cls}" href="${esc(o.x.url)}" target="_blank" rel="noopener" title="${esc(o.x.source)} · ${esc(o.x.title)}"><span>${nm}</span><b>${fmtN(o.v)}</b></a>`;
+  const link = (o,cls,nm,who)=>`<a class="${cls}" href="${esc(o.x.url)}" target="_blank" rel="noopener" title="${esc(o.x.source)} · ${esc(o.x.title)}"><span>${nm}</span><b>${fmtN(o.v)}</b>${who?`<em>${esc(o.x.source)}</em>`:""}</a>`;
   box.innerHTML = `<div class="vt">최근 7일 조회수<small>${S.ytMode==="sales"?"영업사원 ":""}영상 ${vs.length}개</small></div>
     <div class="rng"><div class="trk"></div>
       <span class="mk" style="left:0"></span><span class="mk" style="left:100%"></span>
       <span class="mk avg" style="left:${pos(avg)}%"></span><span class="lb avg" style="left:${Math.min(92,Math.max(8,pos(avg)))}%">평균</span></div>
-    <div class="nums">${link(min,"min","Min")}<div class="avg"><span>평균</span><b>${fmtN(avg)}</b></div>${link(max,"max","Max")}</div>`;
+    <div class="nums">${link(min,"min","Min")}<div class="avg"><span>평균</span><b>${fmtN(avg)}</b></div>${link(max,"max","Max",true)}</div>`;
+  renderTop5(vs);
 }
 
-/* ── 최신 유튜브 20개 썸네일 띠 (오른쪽 → 왼쪽) ── */
-let tickerSig = "";
-function renderTicker(){
-  let yt = shown(S.data.youtube);
-  if (S.ytMode==="sales") yt = yt.filter(x=>x.sales);
-  $("tkmode").textContent = S.ytMode==="sales" ? "영업사원만" : "";
-  const top = yt.sort((a,b)=>b.ts-a.ts).slice(0,20);
-  const sig = top.map(x=>x.id+(isNew(x)?"n":"")).join("|");
-  if (sig===tickerSig){   // 같은 목록이면 시간 표시만 갱신 (흐름이 끊기지 않게)
-    document.querySelectorAll("#track .tm").forEach(el=>{ el.textContent = rel(+el.dataset.ts); });
-    return;
-  }
-  tickerSig = sig;
-  const one = top.map((x,i)=>`<a class="tc" href="${esc(x.url)}" target="_blank" rel="noopener" data-id="${esc(x.id)}">
-      <div class="im"><img src="${esc(x.thumb)}" alt=""><span class="no">${i+1}</span>
-        <span class="bg">${isNew(x)?'<span class="n">NEW</span>':""}${x.sales?'<span class="s">영업</span>':""}</span>
-        ${x.duration?`<span class="dur">${esc(x.duration)}</span>`:""}</div>
-      <div class="tx"><div class="tt">${esc(x.title)}</div>
-        <div class="mt">${esc(x.source)} · <span class="tm" data-ts="${x.ts}">${rel(x.ts)}</span></div></div></a>`).join("");
-  const tr = $("track");
-  tr.innerHTML = one + one;   // 두 번 이어 붙여서 끊김 없이 반복
-  requestAnimationFrame(()=>{ tr.style.setProperty("--dur", Math.max(30, tr.scrollWidth/2/60) + "s"); });
+/* ── 최근 7일 조회수 TOP 5 ── */
+function renderTop5(vs){
+  $("t5mode").textContent = S.ytMode==="sales" ? "영업사원만" : "";
+  const top = vs.slice().sort((a,b)=>b.v-a.v).slice(0,5);
+  $("t5row").innerHTML = top.map((o,i)=>`<a class="t5 r${i+1}" href="${esc(o.x.url)}" target="_blank" rel="noopener" title="${esc(o.x.title)}">
+      <div class="im"><img src="${esc(o.x.thumb)}" alt=""><span class="rk">${i+1}</span></div>
+      <div class="tx"><div class="who">${esc(o.x.source)}</div>
+        <div class="vw">${fmtN(o.v)}회<small>${rel(o.x.ts)}</small></div></div></a>`).join("")
+    || `<span style="color:var(--dim);font-size:.75em">조회수 데이터가 없습니다</span>`;
 }
 
-function renderAll(){ renderCol("youtube"); renderCol("news"); renderSns(); renderStats(); renderViews(); renderTicker(); }
+function renderAll(){ renderCol("youtube"); renderCol("news"); renderSns(); renderStats(); renderViews(); }
 
 document.addEventListener("click", e=>{
   const a = e.target.closest("a[data-id]");
