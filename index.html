@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>벤츠 실시간 모니터</title>
+<style>
+:root{
+  --bg:#0a0b0d; --panel:#131519; --panel2:#1a1d22; --line:#262a31;
+  --text:#eceef1; --muted:#8a919b; --dim:#5d636c;
+  --yt:#ff4136; --news:#4ea1ff; --th:#f2f2f2; --ig:#e1306c; --new:#ffcc00;
+  --fs:clamp(12px, 0.9vw + 0.55vh, 20px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-size:var(--fs);overflow:hidden;
+  font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+
+/* ── 헤더 ── */
+header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:.8em}
+.brand{display:flex;align-items:center;gap:.55em;font-weight:800;letter-spacing:.06em;font-size:1.3em}
+.live{display:inline-flex;align-items:center;gap:.35em;font-size:.55em;font-weight:700;letter-spacing:.08em;
+  color:#fff;background:#d7261e;border-radius:.3em;padding:.25em .5em}
+.live i{width:.55em;height:.55em;border-radius:50%;background:#fff;animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.clock{text-align:right;font-variant-numeric:tabular-nums}
+.clock b{display:block;font-size:1.2em;font-weight:700}
+.clock span{font-size:.72em;color:var(--muted)}
+.row2{display:flex;align-items:center;justify-content:space-between;gap:.6em;margin-top:.7em;flex-wrap:wrap}
+.kw{display:flex;flex-wrap:wrap;gap:.35em;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:.4em;background:var(--panel2);border:1px solid var(--line);
+  border-radius:99px;padding:.28em .8em;font-size:.8em;color:var(--text);cursor:pointer;font-family:inherit}
+.chip.off{color:var(--dim);background:transparent;text-decoration:line-through}
+.kw .hint{font-size:.7em;color:var(--dim)}
+.chip button{background:none;border:0;color:var(--dim);cursor:pointer;font-size:1em;line-height:1}
+.chip button:hover{color:var(--text)}
+.kw input{background:transparent;border:1px dashed var(--line);color:var(--text);border-radius:99px;
+  padding:.28em .7em;font-size:.8em;width:7em;font-family:inherit}
+.kw input:focus{outline:none;border-color:var(--muted)}
+.acts{display:flex;gap:.35em;align-items:center;font-size:.75em}
+.acts .st{color:var(--muted);margin-right:.3em;font-variant-numeric:tabular-nums}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:.5em;padding:.35em .7em;
+  cursor:pointer;font-family:inherit;font-size:1em}
+.btn:hover{border-color:var(--muted)}
+.btn.on{border-color:var(--new);color:var(--new)}
+.prog{height:2px;background:var(--line);margin-top:.6em;border-radius:2px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--muted);width:0;transition:width 1s linear}
+
+/* 모바일용 탭 (좁은 화면에서만) */
+.tabs{display:none;gap:.4em;padding:.6em 1em 0}
+.tabs button{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:.6em;
+  padding:.55em;font-family:inherit;font-size:.9em;font-weight:700;cursor:pointer}
+.tabs button.on{color:var(--text);border-color:var(--c)}
+
+/* ── 2단 ── */
+.cols{flex:1;min-height:0;display:grid;grid-template-columns:2fr 1fr}
+.col{display:flex;flex-direction:column;min-height:0;min-width:0}
+.col + .col{border-left:1px solid var(--line)}
+.colhead{display:flex;align-items:center;justify-content:space-between;padding:.75em 1em;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg, color-mix(in srgb, var(--c) 10%, transparent), transparent)}
+.colhead h2{display:flex;align-items:center;gap:.45em;font-size:1.05em;font-weight:800}
+.colhead h2::before{content:"";width:.6em;height:.6em;border-radius:50%;background:var(--c)}
+.colhead h2 small{font-size:.75em;color:var(--muted);font-weight:600}
+.colhead .stat{display:flex;gap:.6em;align-items:center;font-size:.72em;color:var(--muted)}
+.nb{background:var(--new);color:#000;font-weight:800;border-radius:99px;padding:.05em .5em;display:none}
+.nb.show{display:inline-block}
+.scroll{flex:1;overflow-y:auto;padding:.3em .8em 1.5em;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.sec{font-size:.66em;color:var(--dim);letter-spacing:.08em;margin:1em .1em .45em;font-weight:700;grid-column:1/-1}
+#list-youtube{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:max-content;gap:.6em;align-content:start}
+#list-youtube .yt{margin-bottom:0}
+#list-youtube .empty,#list-youtube .err{grid-column:1/-1}
+
+/* 유튜브 카드: 썸네일 위, 제목 아래 */
+.yt{display:block;background:var(--panel);border:1px solid var(--line);border-radius:.7em;overflow:hidden;margin-bottom:.6em;transition:background .2s,border-color .2s}
+.yt:hover{background:var(--panel2);border-color:#3a3f47}
+.yt .th{position:relative;aspect-ratio:16/9;background:#000}
+.yt .th img{width:100%;height:100%;object-fit:cover;display:block}
+.yt .dur{position:absolute;right:.4em;bottom:.4em;background:rgba(0,0,0,.82);font-size:.66em;padding:.1em .4em;border-radius:.25em;font-weight:600}
+.yt .lv{position:absolute;left:.4em;top:.4em;background:#d7261e;font-size:.62em;font-weight:800;padding:.1em .4em;border-radius:.25em}
+.yt .newtag{position:absolute;left:.4em;top:.4em}
+.yt .bd{padding:.55em .65em .65em}
+.yt .ttl{font-size:.88em;line-height:1.4;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.yt .meta{display:flex;gap:.4em;font-size:.68em;color:var(--muted);margin-top:.35em;flex-wrap:wrap}
+.yt .meta .ch{color:var(--text);opacity:.85;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 뉴스 카드: 텍스트 리스트 */
+.nw{display:block;padding:.75em .7em;border-bottom:1px solid var(--line);border-radius:.4em;transition:background .2s}
+.nw:hover{background:var(--panel)}
+.nw .meta{display:flex;align-items:center;gap:.4em;font-size:.68em;color:var(--muted);margin-bottom:.3em}
+.nw .src{color:var(--news);font-weight:700}
+.nw .ttl{font-size:.92em;line-height:1.45;font-weight:600;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+.new{background:var(--new);color:#000;font-weight:800;font-size:.62em;padding:.05em .4em;border-radius:.25em}
+.meta .new{font-size:1em}
+.fresh{animation:flash 2.5s ease-out}
+@keyframes flash{0%{background:#3a3200}100%{background:transparent}}
+.yt.fresh{animation:flash2 2.5s ease-out}
+@keyframes flash2{0%{background:#3a3200}100%{background:var(--panel)}}
+.empty{color:var(--muted);text-align:center;padding:3em 1em;font-size:.85em}
+.err{color:#ff7b72;font-size:.75em;padding:.8em .2em}
+
+/* ── 하단 SNS 줄 ── */
+.sns{border-top:1px solid var(--line);padding:.6em 1em;display:flex;align-items:center;gap:.5em;overflow-x:auto;font-size:.76em;white-space:nowrap}
+.sns .lb{color:var(--dim);font-weight:700;letter-spacing:.06em;margin-right:.2em}
+.sns a{display:inline-flex;align-items:center;gap:.4em;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:.35em .8em}
+.sns a:hover{border-color:var(--muted)}
+.sns a::before{content:"";width:.5em;height:.5em;border-radius:50%;background:var(--c)}
+.sns .post{max-width:22em;overflow:hidden;text-overflow:ellipsis}
+
+.toast{position:fixed;left:50%;bottom:4em;transform:translateX(-50%) translateY(150%);background:var(--new);color:#000;
+  font-weight:800;padding:.6em 1.2em;border-radius:99px;font-size:.9em;transition:transform .35s,opacity .35s;opacity:0;
+  pointer-events:none;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+
+@media (max-width:620px){
+  :root{--fs:15px}
+  .tabs{display:flex}
+  .cols{grid-template-columns:1fr}
+  .col{display:none}
+  .col.show{display:flex}
+  .col + .col{border-left:0}
+  #list-youtube{grid-template-columns:1fr}
+  .acts .st{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="top">
+    <div class="brand">BENZ MONITOR <span class="live"><i></i>LIVE</span></div>
+    <div class="clock"><b id="clock">--:--:--</b><span id="date"></span></div>
+  </div>
+  <div class="row2">
+    <div class="kw" id="kw"></div>
+    <div class="acts">
+      <span class="st" id="status">불러오는 중…</span>
+      <button class="btn" id="readAll">모두 읽음</button>
+      <button class="btn" id="auto" title="세로 모니터에 띄워둘 때 양쪽 칸이 천천히 흘러갑니다">자동 스크롤</button>
+      <button class="btn" id="refresh" title="지금 다시 확인">↻</button>
+    </div>
+  </div>
+  <div class="prog"><i id="prog"></i></div>
+</header>
+
+<div class="tabs" id="tabs">
+  <button data-c="youtube" style="--c:var(--yt)">유튜브</button>
+  <button data-c="news" style="--c:var(--news)">뉴스</button>
+</div>
+
+<div class="cols">
+  <section class="col" id="col-youtube" style="--c:var(--yt)">
+    <div class="colhead"><h2>유튜브 <small id="cnt-youtube"></small></h2>
+      <div class="stat"><span id="d-youtube"></span><span class="nb" id="nb-youtube"></span></div></div>
+    <div class="scroll" id="list-youtube"></div>
+  </section>
+  <section class="col" id="col-news" style="--c:var(--news)">
+    <div class="colhead"><h2>뉴스 <small id="cnt-news"></small></h2>
+      <div class="stat"><span id="d-news"></span><span class="nb" id="nb-news"></span></div></div>
+    <div class="scroll" id="list-news"></div>
+  </section>
+</div>
+
+<div class="sns" id="sns"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const S = {
+  keywords: [], off: new Set(JSON.parse(localStorage.getItem("bm_off") || "[]")),
+  hashtags: ["벤츠"], interval: 10, genAt: 0, poll: 60,
+  data: {youtube:[], news:[], threads:[], instagram:[]},
+  err: {}, needsToken: {},
+  seen: new Set(JSON.parse(localStorage.getItem("bm_seen") || "[]")),
+  firstRun: !localStorage.getItem("bm_seen"),
+  fresh: new Set(), lastAt: 0, loading: false,
+  tab: localStorage.getItem("bm_tab") || "youtube",
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const isNew = x => !S.firstRun && !S.seen.has(x.id);
+
+function rel(ts){
+  const d = Date.now()/1000 - ts;
+  if (d < 60) return "방금";
+  if (d < 3600) return Math.floor(d/60) + "분 전";
+  if (d < 86400) return Math.floor(d/3600) + "시간 전";
+  if (d < 86400*7) return Math.floor(d/86400) + "일 전";
+  return new Date(ts*1000).toLocaleDateString("ko-KR",{month:"short",day:"numeric"});
+}
+function bucket(ts){
+  const d = Date.now()/1000 - ts;
+  if (d < 3600) return "최근 1시간";
+  if (d < 6*3600) return "6시간 이내";
+  if (d < 86400) return "24시간 이내";
+  if (d < 3*86400) return "3일 이내";
+  return "그 이전";
+}
+
+/* ── 키워드: 눌러서 켜고 끄는 필터 (검색어 자체는 config.json에서 바꿈) ── */
+function renderKw(){
+  $("kw").innerHTML = S.keywords.map(k=>
+    `<button class="chip ${S.off.has(k)?"off":""}" data-k="${esc(k)}">${esc(k)}</button>`).join("");
+  $("kw").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{
+    const k=b.dataset.k;
+    if (S.off.has(k)) S.off.delete(k);
+    else if (S.keywords.filter(x=>!S.off.has(x)).length>1) S.off.add(k);
+    localStorage.setItem("bm_off", JSON.stringify([...S.off])); renderKw(); renderAll();
+  });
+}
+const shown = list => list.filter(x=>!S.off.has(x.keyword));
+
+/* ── 칸 그리기 ── */
+function ytCard(x){
+  const n = isNew(x);
+  const views = x.views ? (/조회/.test(x.views) ? x.views : "조회 " + x.views) : "";
+  return `<a class="yt ${S.fresh.has(x.id)?"fresh":""}" data-id="${esc(x.id)}" href="${esc(x.url)}" target="_blank" rel="noopener">
+    <div class="th"><img loading="lazy" src="${esc(x.thumb)}" alt="">
+      ${x.live?'<span class="lv">LIVE</span>':(n?'<span class="new newtag">NEW</span>':"")}
+      ${x.duration?`<span class="dur">${esc(x.duration)}</span>`:""}</div>
+    <div class="bd"><div class="ttl">${esc(x.title)}</div>
+      <div class="meta"><span class="ch">${esc(x.source)}</span><span>· ${rel(x.ts)}</span>${views?`<span>· ${esc(views)}</span>`:""}</div></div></a>`;
+}
+function nwCard(x){
+  const t = new Date(x.ts*1000).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
+  return `<a class="nw ${S.fresh.has(x.id)?"fresh":""}" data-id="${esc(x.id)}" href="${esc(x.url)}" target="_blank" rel="noopener">
+    <div class="meta">${isNew(x)?'<span class="new">NEW</span>':""}<span class="src">${esc(x.source)}</span><span>· ${rel(x.ts)}</span><span style="margin-left:auto;color:var(--dim)">${t}</span></div>
+    <div class="ttl">${esc(x.title)}</div></a>`;
+}
+
+function renderCol(type){
+  const list = shown(S.data[type]).sort((a,b)=>b.ts-a.ts);
+  const day = Date.now()/1000 - 86400;
+  $("cnt-"+type).textContent = list.length ? `${list.length}건` : "";
+  $("d-"+type).textContent = `24시간 ${list.filter(x=>x.ts>day).length}건`;
+  const nNew = list.filter(isNew).length;
+  const nb = $("nb-"+type); nb.textContent = `NEW ${nNew}`; nb.classList.toggle("show", nNew>0);
+  const tb = document.querySelector(`#tabs [data-c="${type}"]`);
+  tb.textContent = (type==="youtube"?"유튜브":"뉴스") + (nNew?` · NEW ${nNew}`:"");
+
+  let html = S.err[type] ? `<div class="err">⚠ 불러오기 실패: ${esc(S.err[type])}</div>` : "";
+  let cur = "";
+  for (const x of list){
+    const b = bucket(x.ts);
+    if (b!==cur){ html += `<div class="sec">${b}</div>`; cur=b; }
+    html += type==="youtube" ? ytCard(x) : nwCard(x);
+  }
+  if (!list.length && !S.err[type]) html = `<div class="empty">${S.loading?"불러오는 중…":"표시할 소식이 없습니다."}</div>`;
+  const box = $("list-"+type), keep = box.scrollTop;
+  box.innerHTML = html; box.scrollTop = keep;
+}
+
+function renderSns(){
+  const kw = S.keywords;
+  const posts = shown([...S.data.threads, ...S.data.instagram]).sort((a,b)=>b.ts-a.ts).slice(0,12);
+  let html = `<span class="lb">SNS</span>`;
+  if (posts.length){
+    html += posts.map(p=>`<a href="${esc(p.url)}" target="_blank" rel="noopener" style="--c:${p.type==="threads"?"var(--th)":"var(--ig)"}">
+      <span class="post">${isNew(p)?"🟡 ":""}${esc(p.source)} · ${esc(p.title)}</span><span style="color:var(--dim)">${rel(p.ts)}</span></a>`).join("");
+  }
+  if (S.needsToken.threads) html += kw.map(k=>`<a style="--c:var(--th)" target="_blank" rel="noopener" href="https://www.threads.com/search?q=${encodeURIComponent(k)}&serp_type=recent">쓰레드 · ${esc(k)} ↗</a>`).join("");
+  if (S.needsToken.instagram) html += S.hashtags.map(h=>{h=h.replace(/^#/,"");return `<a style="--c:var(--ig)" target="_blank" rel="noopener" href="https://www.instagram.com/explore/tags/${encodeURIComponent(h)}/">인스타 #${esc(h)} ↗</a>`;}).join("");
+  $("sns").innerHTML = html;
+}
+
+function renderAll(){ renderCol("youtube"); renderCol("news"); renderSns(); }
+
+document.addEventListener("click", e=>{
+  const a = e.target.closest("a[data-id]");
+  if (a){ S.seen.add(a.dataset.id); saveSeen(); }
+});
+function saveSeen(){ localStorage.setItem("bm_seen", JSON.stringify([...S.seen].slice(-3000))); }
+
+/* ── 모바일 탭 ── */
+function setTab(c){
+  S.tab=c; localStorage.setItem("bm_tab",c);
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.c===c));
+  document.querySelectorAll(".col").forEach(el=>el.classList.toggle("show", el.id==="col-"+c));
+}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.c));
+
+/* ── 로드: GitHub가 약 10분마다 만드는 data/*.json 을 1분마다 확인 ── */
+async function getJSON(name){
+  const r = await fetch(`data/${name}.json?t=${Math.floor(Date.now()/30000)}`, {cache:"no-store"});
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function load(){
+  if (S.loading) return;
+  S.loading = true;
+  try{
+    const m = await getJSON("meta");
+    S.lastCheck = Date.now();
+    if (m.generated_at === S.genAt){ S.loading=false; updStatus(); return; }  // 새 수집 없음
+    S.genAt = m.generated_at; S.interval = m.interval_min || 10; S.hashtags = m.hashtags || S.hashtags;
+    if (JSON.stringify(m.keywords)!==JSON.stringify(S.keywords)){ S.keywords = m.keywords; renderKw(); }
+  }catch(e){ S.loading=false; S.metaErr=true; updStatus(); return; }
+  S.metaErr=false;
+  const before = new Set(Object.values(S.data).flat().map(x=>x.id));
+  const hadData = before.size>0;
+  await Promise.all(["youtube","news","threads","instagram"].map(async k=>{
+    try{
+      const j = await getJSON(k);
+      S.err[k] = j.error || null;
+      S.needsToken[k] = !!j.needs_token;
+      S.data[k] = j.items || [];
+    }catch(e){ S.err[k] = "데이터 파일을 읽지 못했습니다"; }
+  }));
+  const all = Object.values(S.data).flat();
+  if (S.firstRun){ all.forEach(x=>S.seen.add(x.id)); saveSeen(); }
+  let added = 0;
+  if (hadData) all.forEach(x=>{ if(!before.has(x.id) && !S.off.has(x.keyword)){ S.fresh.add(x.id); added++; } });
+  S.firstRun = false; S.loading = false;
+  renderAll();
+  setTimeout(()=>S.fresh.clear(), 3000);
+  if (added) toast(`새 소식 ${added}건`);
+  updStatus();
+}
+function hm(ts){ return new Date(ts).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"}); }
+function updStatus(){
+  if (S.metaErr){ $("status").textContent = "데이터를 불러오지 못했습니다"; return; }
+  if (!S.genAt) return;
+  const gen = S.genAt*1000, iv = S.interval*60000, age = Date.now()-gen;
+  $("status").textContent = age > iv*4
+    ? `${hm(gen)} 수집 · 수집이 지연되고 있습니다`
+    : `${hm(gen)} 수집 · 다음 수집 약 ${hm(gen+iv)}`;
+  $("prog").style.width = Math.min(100, age/iv*100) + "%";
+}
+function toast(msg){
+  const t=$("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"), 5000);
+}
+$("refresh").onclick=()=>{ S.genAt=0; load(); };
+$("readAll").onclick=()=>{ Object.values(S.data).flat().forEach(x=>S.seen.add(x.id)); saveSeen(); renderAll(); };
+
+/* ── 자동 스크롤: 두 칸이 각자 천천히 흐름 ── */
+let autoOn=false, lastT=0;
+const scr = {youtube:{pos:0,pause:0}, news:{pos:0,pause:0}};
+$("auto").onclick=()=>{
+  autoOn=!autoOn; $("auto").classList.toggle("on",autoOn);
+  for (const k in scr) scr[k].pos = $("list-"+k).scrollTop;
+  lastT=0; if(autoOn) requestAnimationFrame(step);
+};
+function step(t){
+  if(!autoOn) return;
+  const dt = lastT ? Math.min(t-lastT,100) : 16; lastT=t;
+  for (const k in scr){
+    const el=$("list-"+k), s=scr[k];
+    if (t<s.pause) continue;
+    const max = el.scrollHeight - el.clientHeight;
+    if (max<=0) continue;
+    s.pos += dt*0.025;
+    if (s.pos>=max){ s.pos=max; s.pause=t+5000; setTimeout(()=>{ s.pos=0; el.scrollTo({top:0,behavior:"smooth"}); }, 4000); }
+    el.scrollTop = s.pos;
+  }
+  requestAnimationFrame(step);
+}
+["wheel","touchstart"].forEach(ev=>document.querySelectorAll(".scroll").forEach(el=>el.addEventListener(ev,()=>{
+  const k = el.id.replace("list-",""); scr[k].pause = performance.now()+8000; setTimeout(()=>scr[k].pos=el.scrollTop,150);
+},{passive:true})));
+
+/* ── 시계 ── */
+function tick(){
+  const n=new Date();
+  $("clock").textContent=n.toLocaleTimeString("ko-KR",{hour12:false});
+  $("date").textContent=n.toLocaleDateString("ko-KR",{month:"long",day:"numeric",weekday:"short"});
+  updStatus();
+  if (!S.loading && Date.now()-(S.lastCheck||0) > S.poll*1000) load();
+}
+
+setTab(S.tab); renderAll();
+setInterval(tick,1000); tick();
+setInterval(()=>{ if(!S.loading) renderAll(); }, 60000);
+</script>
+</body>
+</html>
