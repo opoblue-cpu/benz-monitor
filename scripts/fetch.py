@@ -250,7 +250,9 @@ def _fetch_channel_feed(cid):
             ts = datetime.fromisoformat(e.findtext("a:published", namespaces=ns)).timestamp()
         except Exception:
             ts = time.time()
-        out.append({"vid": vid, "title": e.findtext("a:title", namespaces=ns) or "",
+        link = e.find("a:link", ns)
+        out.append({"short": "/shorts/" in (link.get("href", "") if link is not None else ""),
+                    "vid": vid, "title": e.findtext("a:title", namespaces=ns) or "",
                     "channel": e.findtext("a:author/a:name", namespaces=ns) or "", "cid": cid,
                     "ts": ts, "views": f"조회 {int(views):,}회" if views and views.isdigit() else "",
                     "view_count": int(views) if views and views.isdigit() else None})
@@ -280,6 +282,7 @@ class ChannelFinder:
         self.words = [w.lower() for w in d.get("name_words", ["벤츠", "benz"])]
         self.queries = d.get("queries", ["벤츠"])
         self.every = d.get("every_min", 60) * 60
+        self.batch = d.get("feeds_per_run", 40)   # 한 번에 너무 많이 받으면 유튜브가 503으로 막음 → 나눠서 돌아가며
         self.searched_at = prev_raw.get("searched_at", 0)
         self.ch = {x["id"]: x for x in prev_raw.get("items", []) if "id" in x}
 
@@ -291,7 +294,8 @@ class ChannelFinder:
         """영상 검색 결과에서 본 채널도 이름이 맞으면 목록에 추가"""
         if self.on and cid and cid.startswith("UC") and self.match(name):
             old = self.ch.get(cid)
-            self.ch[cid] = {"id": cid, "name": name, "found": old["found"] if old else time.time()}
+            self.ch[cid] = {"id": cid, "name": name, "found": old["found"] if old else time.time(),
+                            "checked": (old or {}).get("checked", 0)}
 
     def search(self):
         if not self.on or time.time() - self.searched_at < self.every:
@@ -314,8 +318,22 @@ class ChannelFinder:
                 "feed_err": getattr(self, "feed_err", ""), "items": sorted(self.ch.values(), key=lambda x: x["name"])}
 
 
+SHORTS_TAG = re.compile(r"#\s*shorts?\b", re.I)
+
+
+def _short_len(d):
+    """'0:45' 처럼 1분 이하면 쇼츠로 봄"""
+    m = re.fullmatch(r"(\d+):(\d\d)", (d or "").strip())
+    return bool(m and int(m.group(1)) * 60 + int(m.group(2)) <= 60)
+
+
 def fetch_youtube(keywords, prev, cfg, finder=None):
     korean_only = cfg.get("korean_only", True)
+    no_shorts = cfg.get("exclude_shorts", True)
+    shorts = set()   # 이번 수집에서 쇼츠로 확인된 영상 (이전에 담긴 것도 빼기 위해)
+
+    def is_short(title, duration="", flag=False):
+        return no_shorts and (flag or bool(SHORTS_TAG.search(title or "")) or _short_len(duration))
     rule = SalesRule(cfg)
     block = Block(cfg)
     sc = cfg.get("sales") or {}
@@ -355,6 +373,10 @@ def fetch_youtube(keywords, prev, cfg, finder=None):
                     cid, handle = "", ""
                 if finder:
                     finder.note(cid, channel)
+                url = (((v.get("navigationEndpoint") or {}).get("commandMetadata") or {}).get("webCommandMetadata") or {}).get("url", "")
+                if is_short(title, _txt(v.get("lengthText")), url.startswith("/shorts/")):
+                    shorts.add(vid)
+                    continue
                 sales = rule.check(channel, cid, handle)
                 if block.blocked(channel, title, sales, cid):
                     continue
@@ -377,21 +399,26 @@ def fetch_youtube(keywords, prev, cfg, finder=None):
     found = []
     if finder:
         finder.search()
-        found = [c for c in finder.ch if c not in pinned]
+        # 가장 오래 확인 안 한 채널부터 이번 차례만큼
+        found = sorted((c for c in finder.ch if c not in pinned), key=lambda c: finder.ch[c].get("checked", 0))[:finder.batch]
 
     fails = []
 
     def feed_of(cid):
         for i in range(3):   # 유튜브가 가끔 빈 응답·오류를 줌 → 조금 쉬었다가 다시
             try:
-                return cid, _fetch_channel_feed(cid)
+                time.sleep(0.4)
+                r = _fetch_channel_feed(cid)
+                if finder and cid in finder.ch:
+                    finder.ch[cid]["checked"] = time.time()
+                return cid, r
             except Exception as e:
                 err = f"{type(e).__name__}: {e}"
                 time.sleep(1.5 * (i + 1))
         fails.append(err)
         return cid, []
 
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    with ThreadPoolExecutor(max_workers=2) as ex:
         feeds = list(ex.map(feed_of, pinned + found))
     if finder:
         finder.feed_fail = len(fails)
@@ -399,6 +426,9 @@ def fetch_youtube(keywords, prev, cfg, finder=None):
     for cid, feed in feeds:
         is_pinned = cid in pinned
         for f in feed:
+            if is_short(f["title"], "", f.get("short")):
+                shorts.add(f["vid"])
+                continue
             if f["vid"] in seen or f["ts"] < week:
                 continue
             if is_pinned:
@@ -424,6 +454,8 @@ def fetch_youtube(keywords, prev, cfg, finder=None):
         if p["ts"] < time.time() - keep:
             continue
         p = dict(p)
+        if p["id"][2:] in shorts or is_short(p.get("title"), p.get("duration", "")):
+            continue
         if block.blocked(p.get("source", ""), p.get("title", ""), rule.check(p.get("source", ""), p.get("channel_id", "")), p.get("channel_id", "")):
             continue
         p["sales"] = rule.check(p.get("source", ""), p.get("channel_id", "")) or (p.get("keyword") == "지정 채널" and not rule._hit(rule.exclude, p.get("source", ""), p.get("channel_id", ""), ""))

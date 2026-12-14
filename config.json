@@ -3,6 +3,7 @@
   "hashtags": ["벤츠", "메르세데스벤츠", "mercedesbenz"],
   "interval_min": 10,
   "korean_only": true,
+  "exclude_shorts": true,
   "sales": {
     "auto_detect": true,
     "extra_search": ["벤츠 출고", "벤츠 프로모션", "벤츠 견적"],
@@ -13,7 +14,8 @@
     "enabled": true,
     "name_words": ["벤츠", "benz"],
     "queries": ["벤츠", "벤츠 딜러", "벤츠 과장", "벤츠 차장", "벤츠 부장", "벤츠 팀장", "벤츠 대리", "벤츠 출고", "벤츠 프로모션", "벤츠 공식딜러", "벤츠 전시장", "벤츠 한성자동차"],
-    "every_min": 60
+    "every_min": 60,
+    "feeds_per_run": 40
   },
   "youtube_block": {
     "channels": ["UCihytZV7O6jswS0Elj6oeZQ", "한성자동차"],
