@@ -274,6 +274,17 @@ def fetch_youtube(keywords, prev, cfg):
             add(f["vid"], f["title"], f["channel"], f["ts"], "지정 채널", True,
                 channel_id=cid, views=f["views"], duration=(old or {}).get("duration", ""), live=False)
 
+    # 3) 이전 수집에서 찾은 영상도 유지 (영업사원 7일, 일반 3일): 검색 결과가 매번 달라도 목록이 줄지 않게
+    for pid, p in prev.items():
+        if p.get("type") != "youtube" or p["id"] in {x["id"] for x in items}:
+            continue
+        keep = 7 * 86400 if p.get("sales") else 3 * 86400
+        if p["ts"] < time.time() - keep:
+            continue
+        p = dict(p)
+        p["sales"] = rule.check(p.get("source", ""), p.get("channel_id", "")) or (p.get("keyword") == "지정 채널" and not rule._hit(rule.exclude, p.get("source", ""), p.get("channel_id", ""), ""))
+        items.append(p)
+
     items.sort(key=lambda x: -x["ts"])
     # 일반 영상은 최근 80개, 영업사원 영상은 기간 안이면 모두 유지
     general = [x for x in items if not x["sales"]][:80]
