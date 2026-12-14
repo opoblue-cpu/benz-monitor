@@ -88,14 +88,8 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 .t5 .vw{display:flex;align-items:baseline;justify-content:space-between;gap:.3em;font-size:.82em;font-weight:900;color:var(--new);font-variant-numeric:tabular-nums;margin-top:.1em}
 .t5 .vw small{font-size:.68em;color:var(--dim);font-weight:600;white-space:nowrap}
 
-/* 모바일용 탭 (좁은 화면에서만) */
-.tabs{display:none;gap:.4em;padding:.6em 1em 0}
-.tabs button{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:.6em;
-  padding:.55em;font-family:inherit;font-size:.9em;font-weight:700;cursor:pointer}
-.tabs button.on{color:var(--text);border-color:var(--c)}
-
 /* ── 2단 ── */
-.cols{flex:1;min-height:0;display:grid;grid-template-columns:2fr 1fr}
+.cols{flex:1;min-height:0;display:grid;grid-template-columns:1fr}
 .col{display:flex;flex-direction:column;min-height:0;min-width:0}
 .col + .col{border-left:1px solid var(--line)}
 .colhead{display:flex;align-items:center;justify-content:space-between;padding:.75em 1em;border-bottom:1px solid var(--line);
@@ -112,21 +106,21 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 .nb.show{display:inline-block}
 .scroll{flex:1;overflow-y:auto;padding:.8em .8em 1.5em;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .sec{font-size:.66em;color:var(--dim);letter-spacing:.08em;margin:1em .1em .45em;font-weight:700;grid-column:1/-1}
-#list-youtube{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:max-content;gap:.45em;align-content:start}
+#list-youtube{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:max-content;gap:.8em;align-content:start}
 #list-youtube .yt{margin-bottom:0}
 #list-youtube .empty,#list-youtube .err{grid-column:1/-1}
 
 /* 유튜브 카드: 썸네일 위, 제목 아래 */
-.yt{display:flex;align-items:stretch;background:var(--panel);border:1px solid var(--line);border-radius:.7em;overflow:hidden;margin-bottom:.6em;transition:background .2s,border-color .2s}
+.yt{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:.7em;overflow:hidden;margin-bottom:.6em;transition:background .2s,border-color .2s}
 .yt:hover{background:var(--panel2);border-color:#3a3f47}
-.yt .th{position:relative;flex:0 0 46%;aspect-ratio:16/9;background:#000;align-self:center}
+.yt .th{position:relative;aspect-ratio:16/9;background:#000}
 .yt .th img{width:100%;height:100%;object-fit:cover;display:block}
-.yt .dur{position:absolute;right:.3em;bottom:.3em;background:rgba(0,0,0,.82);font-size:.58em;padding:.1em .4em;border-radius:.25em;font-weight:600}
+.yt .dur{position:absolute;right:.45em;bottom:.45em;background:rgba(0,0,0,.82);font-size:.72em;padding:.1em .4em;border-radius:.25em;font-weight:600}
 .yt .lv{position:absolute;left:.4em;top:.4em;background:#d7261e;font-size:.62em;font-weight:800;padding:.1em .4em;border-radius:.25em}
 .yt .newtag{position:absolute;left:.4em;top:.4em}
-.yt .bd{flex:1;min-width:0;padding:.4em .55em;display:flex;flex-direction:column;justify-content:center}
-.yt .ttl{font-size:.78em;line-height:1.35;font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
-.yt .meta{display:flex;gap:.35em;font-size:.6em;color:var(--muted);margin-top:.3em;flex-wrap:wrap}
+.yt .bd{min-width:0;padding:.6em .75em .7em}
+.yt .ttl{font-size:.95em;line-height:1.4;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.yt .meta{display:flex;gap:.4em;font-size:.72em;color:var(--muted);margin-top:.35em;flex-wrap:wrap}
 .yt .meta .ch{color:var(--text);opacity:.85;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* 뉴스 카드: 텍스트 리스트 */
@@ -153,19 +147,32 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 .sns a::before{content:"";width:.5em;height:.5em;border-radius:50%;background:var(--c)}
 .sns .post{max-width:22em;overflow:hidden;text-overflow:ellipsis}
 
-.toast{position:fixed;left:50%;bottom:4em;transform:translateX(-50%) translateY(150%);background:var(--new);color:#000;
+/* 맨 아래 흐르는 뉴스 띠 (오른쪽 → 왼쪽) */
+.news{display:flex;align-items:center;border-top:1px solid var(--line);background:var(--panel);height:2.9em;font-size:.95em}
+.news .lb{flex:0 0 auto;height:100%;display:flex;align-items:center;gap:.4em;padding:0 1em;background:var(--news);color:#00142e;font-weight:900;letter-spacing:.04em}
+.news .lb small{font-weight:700;font-size:.72em;opacity:.8}
+.news .win{flex:1;overflow:hidden;height:100%;position:relative;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 1.5%,#000 98.5%,transparent);mask-image:linear-gradient(90deg,transparent,#000 1.5%,#000 98.5%,transparent)}
+.news .track{position:absolute;left:0;top:0;height:100%;display:flex;align-items:center;white-space:nowrap;width:max-content;
+  will-change:transform;animation:ntick var(--dur,200s) linear infinite}
+.news:hover .track{animation-play-state:paused}
+@keyframes ntick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.news .it{display:inline-flex;align-items:center;gap:.5em;padding:0 2.2em 0 0}
+.news .it .src{color:var(--news);font-weight:800;font-size:.85em}
+.news .it .tt{font-weight:600}
+.news .it .tm{color:var(--dim);font-size:.8em}
+.news .it:hover .tt{text-decoration:underline}
+.news .it::before{content:"●";color:var(--dim);font-size:.5em;margin-right:.6em}
+.toast{position:fixed;left:50%;bottom:7em;transform:translateX(-50%) translateY(150%);background:var(--new);color:#000;
   font-weight:800;padding:.6em 1.2em;border-radius:99px;font-size:.9em;transition:transform .35s,opacity .35s;opacity:0;
   pointer-events:none;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 .toast.show{transform:translateX(-50%) translateY(0);opacity:1}
 
 @media (max-width:620px){
   :root{--fs:15px}
-  .tabs{display:flex}
-  .cols{grid-template-columns:1fr}
-  .col{display:none}
-  .col.show{display:flex}
-  .col + .col{border-left:0}
   #list-youtube{grid-template-columns:1fr}
+  .top5 .row{grid-template-columns:repeat(5,10em);overflow-x:auto;padding-bottom:.3em}
+  .stats{flex-wrap:wrap;justify-content:flex-start}
   .acts .st{display:none}
 }
 </style>
@@ -183,18 +190,13 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
     <div class="acts">
       <span class="st" id="status">불러오는 중…</span>
       <button class="btn" id="readAll">모두 읽음</button>
-      <button class="btn" id="auto" title="세로 모니터에 띄워둘 때 양쪽 칸이 천천히 흘러갑니다">자동 스크롤</button>
+      <button class="btn" id="auto" title="세로 모니터에 띄워둘 때 유튜브 칸이 천천히 흘러갑니다">자동 스크롤</button>
       <button class="btn" id="refresh" title="지금 다시 확인">↻</button>
     </div>
   </div>
   <div class="vbar" id="vbar"></div>
   <div class="top5"><div class="hd"><b>최근 7일 조회수 TOP 5</b><span id="t5mode"></span></div><div class="row" id="t5row"></div></div>
 </header>
-
-<div class="tabs" id="tabs">
-  <button data-c="youtube" style="--c:var(--yt)">유튜브</button>
-  <button data-c="news" style="--c:var(--news)">뉴스</button>
-</div>
 
 <div class="cols">
   <section class="col" id="col-youtube" style="--c:var(--yt)">
@@ -203,14 +205,10 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
       <div class="stat"><span id="d-youtube"></span><span class="nb" id="nb-youtube"></span></div></div>
     <div class="scroll" id="list-youtube"></div>
   </section>
-  <section class="col" id="col-news" style="--c:var(--news)">
-    <div class="colhead"><h2>뉴스 <small id="cnt-news"></small></h2>
-      <div class="stat"><span id="d-news"></span><span class="nb" id="nb-news"></span></div></div>
-    <div class="scroll" id="list-news"></div>
-  </section>
 </div>
 
 <div class="sns" id="sns"></div>
+<div class="news" title="마우스를 올리면 멈춥니다"><span class="lb">뉴스 <small id="ncount"></small></span><div class="win"><div class="track" id="ntrack"></div></div></div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -286,8 +284,6 @@ function renderCol(type){
   $("d-"+type).textContent = `24시간 ${list.filter(x=>x.ts>day).length}건`;
   const nNew = list.filter(isNew).length;
   const nb = $("nb-"+type); nb.textContent = `NEW ${nNew}`; nb.classList.toggle("show", nNew>0);
-  const tb = document.querySelector(`#tabs [data-c="${type}"]`);
-  tb.textContent = (type==="youtube"?"유튜브":"뉴스") + (nNew?` · NEW ${nNew}`:"");
 
   let html = S.err[type] ? `<div class="err">⚠ 불러오기 실패: ${esc(S.err[type])}</div>` : "";
   for (const x of list){
@@ -369,21 +365,33 @@ function renderTop5(vs){
     || `<span style="color:var(--dim);font-size:.75em">조회수 데이터가 없습니다</span>`;
 }
 
-function renderAll(){ renderCol("youtube"); renderCol("news"); renderSns(); renderStats(); renderViews(); }
+/* ── 맨 아래 흐르는 뉴스 띠 ── */
+let newsSig = "";
+function renderNews(){
+  const list = shown(S.data.news).sort((a,b)=>b.ts-a.ts).slice(0,40);
+  const day = Date.now()/1000 - 86400;
+  $("ncount").textContent = `24시간 ${shown(S.data.news).filter(x=>x.ts>day).length}건`;
+  const sig = list.map(x=>x.id+(isNew(x)?"n":"")).join("|");
+  if (sig===newsSig){   // 같은 목록이면 시간 표시만 갱신 (흐름이 끊기지 않게)
+    document.querySelectorAll("#ntrack .tm").forEach(el=>{ el.textContent = rel(+el.dataset.ts); });
+    return;
+  }
+  newsSig = sig;
+  const one = list.map(x=>`<a class="it" href="${esc(x.url)}" target="_blank" rel="noopener" data-id="${esc(x.id)}">
+      ${isNew(x)?'<span class="new">NEW</span>':""}<span class="src">${esc(x.source)}</span>
+      <span class="tt">${esc(x.title)}</span><span class="tm" data-ts="${x.ts}">${rel(x.ts)}</span></a>`).join("");
+  const tr = $("ntrack");
+  tr.innerHTML = one + one;   // 두 번 이어 붙여 끊김 없이 반복
+  requestAnimationFrame(()=>{ tr.style.setProperty("--dur", Math.max(40, tr.scrollWidth/2/110) + "s"); });
+}
+
+function renderAll(){ renderCol("youtube"); renderNews(); renderSns(); renderStats(); renderViews(); }
 
 document.addEventListener("click", e=>{
   const a = e.target.closest("a[data-id]");
   if (a){ S.seen.add(a.dataset.id); saveSeen(); }
 });
 function saveSeen(){ localStorage.setItem("bm_seen", JSON.stringify([...S.seen].slice(-3000))); }
-
-/* ── 모바일 탭 ── */
-function setTab(c){
-  S.tab=c; localStorage.setItem("bm_tab",c);
-  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on", b.dataset.c===c));
-  document.querySelectorAll(".col").forEach(el=>el.classList.toggle("show", el.id==="col-"+c));
-}
-document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.c));
 
 /* ── 로드: GitHub가 약 10분마다 만드는 data/*.json 을 1분마다 확인 ── */
 async function getJSON(name){
@@ -440,7 +448,7 @@ $("readAll").onclick=()=>{ Object.values(S.data).flat().forEach(x=>S.seen.add(x.
 
 /* ── 자동 스크롤: 두 칸이 각자 천천히 흐름 ── */
 let autoOn=false, lastT=0;
-const scr = {youtube:{pos:0,pause:0}, news:{pos:0,pause:0}};
+const scr = {youtube:{pos:0,pause:0}};
 $("auto").onclick=()=>{
   autoOn=!autoOn; $("auto").classList.toggle("on",autoOn);
   for (const k in scr) scr[k].pos = $("list-"+k).scrollTop;
@@ -473,7 +481,7 @@ function tick(){
   if (!S.loading && Date.now()-(S.lastCheck||0) > S.poll*1000) load();
 }
 
-setTab(S.tab); setYtMode(S.ytMode); renderAll();
+setYtMode(S.ytMode); renderAll();
 setInterval(tick,1000); tick();
 setInterval(()=>{ if(!S.loading) renderAll(); }, 60000);
 </script>
