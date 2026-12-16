@@ -45,13 +45,23 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
   cursor:pointer;font-family:inherit;font-size:1em}
 .btn:hover{border-color:var(--muted)}
 .btn.on{border-color:var(--new);color:var(--new)}
-.stats{display:flex;gap:.4em;flex:1 1 auto;justify-content:center;flex-wrap:nowrap;min-width:0}
-.stat2{display:inline-flex;align-items:baseline;gap:.35em;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--c);
-  border-radius:.5em;padding:.25em .6em;font-size:.72em;white-space:nowrap}
-.stat2 .nm{color:var(--muted);font-weight:700;font-size:.9em}
-.stat2 b{font-size:1.25em;font-variant-numeric:tabular-nums}
-.stat2 small{color:var(--dim);font-size:.85em}
-.stat2 .sep{color:var(--dim)}
+/* 오늘 개수 (크게) */
+.big{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em;margin-top:.7em}
+.big .bx{display:flex;align-items:center;justify-content:space-between;gap:.5em;background:var(--panel);border:1px solid var(--line);
+  border-left:.35em solid var(--c);border-radius:.7em;padding:.55em .9em;min-width:0}
+.big .nm{font-size:1.05em;font-weight:800;white-space:nowrap}
+.big .nm small{display:block;font-size:.68em;font-weight:600;color:var(--muted);margin-top:.15em}
+.big b{font-size:2.9em;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+/* 키워드 순위 */
+.kws{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em;margin-top:.6em}
+.kws .bx{background:var(--panel);border:1px solid var(--line);border-radius:.7em;padding:.6em .8em;min-width:0}
+.kws .hd{font-size:.82em;font-weight:800;color:var(--new);margin-bottom:.25em}
+.kws .hd small{color:var(--dim);font-weight:600;margin-left:.35em}
+.kws .r{display:flex;align-items:center;gap:.5em;padding:.24em 0;min-width:0}
+.kws .rk{flex:0 0 auto;width:1.6em;height:1.6em;border-radius:50%;display:grid;place-items:center;font-size:.78em;font-weight:900;color:#000;background:#cd8a4e}
+.kws .r:nth-child(2) .rk{background:#f5c518}.kws .r:nth-child(3) .rk{background:#c9cdd3}
+.kws .w{flex:1;min-width:0;font-size:1.2em;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kws .n{font-size:.8em;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* 최근 7일 조회수 바 */
 .vbar{display:flex;align-items:center;gap:1em;margin-top:.65em;background:var(--panel);border:1px solid var(--line);border-radius:.6em;padding:.55em .9em;font-size:.78em}
 .vbar .vt{flex:0 0 auto;font-weight:800;white-space:nowrap}
@@ -175,8 +185,31 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
   :root{--fs:15px}
   #list-youtube{grid-template-columns:1fr}
   .top5 .row{grid-template-columns:repeat(5,10em);overflow-x:auto;padding-bottom:.3em}
-  .stats{flex-wrap:wrap;justify-content:flex-start}
   .acts .st{display:none}
+  .big{gap:.4em}
+  .big .bx{flex-direction:column;align-items:flex-start;padding:.5em .6em}
+  .big b{font-size:2em}
+  .kws{grid-template-columns:1fr}
+}
+/* 큰 세로 화면: 유튜브 2줄 높이만큼 크게 */
+@media (min-width:621px) and (min-height:1251px){
+  .big .bx{padding:.95em 1.2em}
+  .big .nm{font-size:1.35em}
+  .big b{font-size:4.6em}
+  .kws .bx{padding:.8em 1.1em}
+  .kws .hd{font-size:1.1em;margin-bottom:.35em}
+  .kws .r{padding:.36em 0;gap:.6em}
+  .kws .rk{font-size:1.1em}
+  .kws .w{font-size:1.85em;line-height:1.2}
+  .kws .n{font-size:1em}
+}
+/* 휴대폰이나 낮은 화면: 위쪽이 자리를 많이 차지하므로 페이지 전체를 스크롤 */
+@media (max-width:620px),(max-height:1250px){
+  html{overflow-y:auto;height:auto}
+  body{overflow:visible;height:auto}
+  .app{height:auto;min-height:100dvh}
+  #list-youtube{overflow:visible}
+  .news{position:sticky;bottom:0;z-index:5}
 }
 </style>
 </head>
@@ -189,7 +222,6 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
   </div>
   <div class="row2">
     <div class="kw" id="kw"></div>
-    <div class="stats" id="stats"></div>
     <div class="acts">
       <span class="st" id="status">불러오는 중…</span>
       <button class="btn" id="readAll">모두 읽음</button>
@@ -199,6 +231,8 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
   </div>
   <div class="vbar" id="vbar"></div>
   <div class="top5"><div class="hd"><b>최근 7일 조회수 TOP 5</b><span id="t5mode"></span></div><div class="row" id="t5row"></div></div>
+  <div class="big" id="stats"></div>
+  <div class="kws" id="kws"></div>
 </header>
 
 <div class="cols">
@@ -321,7 +355,7 @@ function renderSns(){
 function setYtMode(m){
   S.ytMode=m; localStorage.setItem("bm_ytmode",m);
   document.querySelectorAll("#ytmode button").forEach(b=>b.classList.toggle("on", b.dataset.m===m));
-  $("list-youtube").scrollTop=0; renderCol("youtube"); renderViews();
+  $("list-youtube").scrollTop=0; renderCol("youtube"); renderViews(); renderKeywords();
 }
 document.querySelectorAll("#ytmode button").forEach(b=>b.onclick=()=>setYtMode(b.dataset.m));
 /* ── 오늘 / 7일 개수 ── */
@@ -329,10 +363,46 @@ function renderStats(){
   const today = new Date(); today.setHours(0,0,0,0);
   const t0 = today.getTime()/1000, w0 = Date.now()/1000 - 7*86400;
   const yt = shown(S.data.youtube), sales = yt.filter(x=>x.sales), news = shown(S.data.news);
-  const pill = (nm,c,list)=>`<span class="stat2" style="--c:${c}"><span class="nm">${nm}</span>
-    <small>오늘</small><b>${list.filter(x=>x.ts>=t0).length}</b><span class="sep">/</span>
-    <small>7일</small><b>${list.filter(x=>x.ts>=w0).length}</b></span>`;
-  $("stats").innerHTML = pill("유튜브","var(--yt)",yt) + pill("영업사원","#5b8def",sales) + pill("뉴스","var(--news)",news);
+  const box = (nm,c,list)=>`<div class="bx" style="--c:${c}"><span class="nm">${nm} 오늘<small>7일 ${list.filter(x=>x.ts>=w0).length}개</small></span>
+    <b>${list.filter(x=>x.ts>=t0).length}</b></div>`;
+  $("stats").innerHTML = box("유튜브","var(--yt)",yt) + box("영업사원","#5b8def",sales) + box("뉴스","var(--news)",news);
+}
+
+/* ── 유튜브 제목 키워드 순위 (1일·3일·7일) ──
+   차종은 E200·E 300 → E클래스처럼 한데 묶고, 영상 하나에서 같은 말은 한 번만 셈 */
+const KW_MODEL = [
+  ["마이바흐",/마이바흐|maybach/i],["GLE",/GLE(?![a-z])/i],["GLC",/GLC(?![a-z])/i],["GLS",/GLS(?![a-z])/i],["GLB",/GLB(?![a-z])/i],["GLA",/GLA(?![a-z])/i],
+  ["CLA",/\bCLA(?![a-z])/i],["CLE",/\bCLE(?![a-z])/i],["CLS",/\bCLS(?![a-z])/i],["EQE",/\bEQE/i],["EQS",/\bEQS/i],["EQB",/\bEQB/i],["EQA",/\bEQA/i],
+  ["AMG GT",/AMG[\s-]*GT/i],["SL",/\bSL(?![a-z])/i],
+  ["E클래스",/\bE[\s-]?(클래스|class|200|220|250|300|350|400|450|53|63)/i],["S클래스",/\bS[\s-]?(클래스|class|350|400|450|500|580|600|63|680)/i],
+  ["C클래스",/\bC[\s-]?(클래스|class|180|200|220|300|350|43|63)(?!\d)/i],["A클래스",/\bA[\s-]?(클래스|class|180|200|220|250|35|45)(?!\d)/i],
+  ["G클래스",/지바겐|G바겐|\bG[\s-]?(클래스|class|350|400|450|500|580|55|63)(?!\d)/i],["V클래스",/\bV[\s-]?(클래스|class)/i]];
+const KW_TOPIC = [["프로모션",/프로모션/],["할인",/할인/],["출고",/출고/],["시승기",/시승/],["전기차",/전기차|일렉트릭|electric/i],
+  ["페이스리프트",/페이스리프트|페리|facelift/i],["하이브리드",/하이브리드|PHEV/i],["할부·리스",/할부|리스(?![가-힣])|렌트/],["견적",/견적/],
+  ["가격",/가격|실구매가/],["옵션",/옵션/],["연비",/연비/],["자율주행",/자율\s?주행/],["승차감",/승차감/],["풀체인지",/풀체인지/],["재고",/재고/]];
+const KW_STOP = new Set(("벤츠 메르세데스 메르세데스벤츠 신형 리뷰 소개 영상 차량 자동차 모델 라인 클래스 최대 최고 진짜 이유 지금 이번 이제 이거 이것 이런 이렇게 그냥 정말 과연 드디어 무조건 바로 "+
+  "년식 년형 인승 개월 공개 완벽 정리 총정리 비교 차이 추천 구매 실물 실차 실내 외관 만원 만원대 억원 연말 올해 마지막 공식 딜러 수입차 국내 한국 많이 가장 제일 없는 있는 있습니다 합니다 입니다 하는 이유는 어떤 무엇 "+
+  "얼마 우리 당신 고객 고객님 전시장 전시차 한성자동차 익스클루시브 아방가르드 부장 차장 과장 팀장 대리 보다 대신 모두 모든 하지만 그리고 다시 이상 이하 이후 함께 전부 알려 이야기 벤츠가 벤츠는 벤츠를 벤츠의").split(" "));
+function kwOf(title){
+  const t = title.replace(/#[^\s#]+/g," ").replace(/\[[^\]]*\]/g," "), out = new Set();
+  let rest = t;
+  for (const [n,re] of KW_MODEL) if (re.test(t)) out.add(n);
+  for (const [n,re] of KW_TOPIC) if (re.test(t)){ out.add(n); rest = rest.replace(new RegExp("[가-힣]*(?:"+re.source+")[가-힣]*","gi")," "); }
+  for (let w of rest.match(/[가-힣]{2,}/g)||[]){
+    if (w.length>2) w = w.replace(/(에서|으로|까지|부터|은|는|을|를|의|에)$/,"");
+    if (w.length>1 && !KW_STOP.has(w)) out.add(w);
+  }
+  return out;
+}
+function renderKeywords(){
+  let list = shown(S.data.youtube); if (S.ytMode==="sales") list = list.filter(x=>x.sales);
+  $("kws").innerHTML = [1,3,7].map(d=>{
+    const c = new Map(), t0 = Date.now()/1000 - d*86400;
+    for (const x of list) if (x.ts>=t0) for (const k of kwOf(x.title)) c.set(k,(c.get(k)||0)+1);
+    const top = [...c].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,3);
+    return `<div class="bx"><div class="hd">${d}일 키워드<small>${S.ytMode==="sales"?"영업사원만":"제목 기준"}</small></div>${
+      top.map(([k,n],i)=>`<div class="r"><span class="rk">${i+1}</span><span class="w">${esc(k)}</span><span class="n">영상 ${n}개</span></div>`).join("")||'<span class="n">영상 없음</span>'}</div>`;
+  }).join("");
 }
 
 /* ── 최근 7일 조회수 Min · 평균 · Max ── */
@@ -396,7 +466,7 @@ function renderNews(){
   requestAnimationFrame(()=>{ tr.style.setProperty("--dur", Math.max(40, tr.scrollWidth/2/110) + "s"); });
 }
 
-function renderAll(){ renderCol("youtube"); renderNews(); renderSns(); renderStats(); renderViews(); }
+function renderAll(){ renderCol("youtube"); renderNews(); renderSns(); renderStats(); renderViews(); renderKeywords(); }
 
 document.addEventListener("click", e=>{
   const a = e.target.closest("a[data-id]");
@@ -459,17 +529,18 @@ $("readAll").onclick=()=>{ Object.values(S.data).flat().forEach(x=>S.seen.add(x.
 
 /* ── 자동 스크롤: 두 칸이 각자 천천히 흐름 ── */
 let autoOn=false, lastT=0;
+const scEl = k=>{ const e=$("list-"+k); return getComputedStyle(e).overflowY==="visible" ? document.scrollingElement : e; };
 const scr = {youtube:{pos:0,pause:0}};
 $("auto").onclick=()=>{
   autoOn=!autoOn; $("auto").classList.toggle("on",autoOn);
-  for (const k in scr) scr[k].pos = $("list-"+k).scrollTop;
+  for (const k in scr) scr[k].pos = scEl(k).scrollTop;
   lastT=0; if(autoOn) requestAnimationFrame(step);
 };
 function step(t){
   if(!autoOn) return;
   const dt = lastT ? Math.min(t-lastT,100) : 16; lastT=t;
   for (const k in scr){
-    const el=$("list-"+k), s=scr[k];
+    const el=scEl(k), s=scr[k];
     if (t<s.pause) continue;
     const max = el.scrollHeight - el.clientHeight;
     if (max<=0) continue;
@@ -480,7 +551,7 @@ function step(t){
   requestAnimationFrame(step);
 }
 ["wheel","touchstart"].forEach(ev=>document.querySelectorAll(".scroll").forEach(el=>el.addEventListener(ev,()=>{
-  const k = el.id.replace("list-",""); scr[k].pause = performance.now()+8000; setTimeout(()=>scr[k].pos=el.scrollTop,150);
+  const k = el.id.replace("list-",""); scr[k].pause = performance.now()+8000; setTimeout(()=>scr[k].pos=scEl(k).scrollTop,150);
 },{passive:true})));
 
 /* ── 시계 ── */
