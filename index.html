@@ -48,10 +48,22 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 /* 오늘 개수 (크게) */
 .big{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em;margin-top:.7em}
 .big .bx{display:flex;align-items:center;justify-content:space-between;gap:.5em;background:var(--panel);border:1px solid var(--line);
-  border-left:.35em solid var(--c);border-radius:.7em;padding:.55em .9em;min-width:0}
-.big .nm{font-size:1.05em;font-weight:800;white-space:nowrap}
-.big .nm small{display:block;font-size:.68em;font-weight:600;color:var(--muted);margin-top:.15em}
-.big b{font-size:2.9em;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+  border-left:.35em solid var(--c);border-radius:.5em;padding:.3em .8em;min-width:0}
+.big .nm{font-size:.85em;font-weight:800;white-space:nowrap}
+.big .nm small{font-size:.75em;font-weight:600;color:var(--muted);margin-left:.5em}
+.big b{font-size:1.45em;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+/* 7일 업로드 많이 한 영업사원 */
+.ups{margin-top:.6em}
+.ups .hd{display:flex;align-items:center;gap:.5em;font-size:.72em;color:var(--muted);margin-bottom:.4em}
+.ups .hd b{background:var(--new);color:#000;padding:.12em .55em;border-radius:.3em}
+.ups .row{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em}
+.up{display:flex;align-items:center;gap:.6em;background:var(--panel);border:1px solid var(--line);border-radius:.7em;padding:.5em .8em;min-width:0}
+.up:hover{border-color:#5a616b}
+.up .rk{flex:0 0 auto;width:1.8em;height:1.8em;border-radius:50%;display:grid;place-items:center;font-size:.9em;font-weight:900;color:#000;background:#cd8a4e}
+.up.r1{border-color:#8a7414}.up.r1 .rk{background:#f5c518}.up.r2 .rk{background:#c9cdd3}
+.up .w{flex:1;min-width:0;font-size:1em;line-height:1.25;font-weight:800;word-break:keep-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.up .n{font-size:1.4em;font-weight:900;color:var(--new);font-variant-numeric:tabular-nums;white-space:nowrap}
+.up .n small{font-size:.55em;margin-left:.1em}
 /* 키워드 순위 */
 .kws{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em;margin-top:.6em}
 .kws .bx{background:var(--panel);border:1px solid var(--line);border-radius:.7em;padding:.6em .8em;min-width:0}
@@ -102,7 +114,8 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 .t5 .vw small{font-size:.68em;color:var(--dim);font-weight:600;white-space:nowrap}
 
 /* ── 2단 ── */
-.cols{flex:1;min-height:0;display:grid;grid-template-columns:1fr}
+.cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,3.1fr) minmax(0,1fr)}
+#d-news{display:none}
 .col{display:flex;flex-direction:column;min-height:0;min-width:0}
 .col + .col{border-left:1px solid var(--line)}
 .colhead{display:flex;align-items:center;justify-content:space-between;padding:.75em 1em;border-bottom:1px solid var(--line);
@@ -160,22 +173,6 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
 .sns a::before{content:"";width:.5em;height:.5em;border-radius:50%;background:var(--c)}
 .sns .post{max-width:22em;overflow:hidden;text-overflow:ellipsis}
 
-/* 맨 아래 흐르는 뉴스 띠 (오른쪽 → 왼쪽) */
-.news{display:flex;align-items:center;border-top:1px solid var(--line);background:var(--panel);height:2.9em;font-size:.95em}
-.news .lb{flex:0 0 auto;height:100%;display:flex;align-items:center;gap:.4em;padding:0 1em;background:var(--news);color:#00142e;font-weight:900;letter-spacing:.04em}
-.news .lb small{font-weight:700;font-size:.72em;opacity:.8}
-.news .win{flex:1;overflow:hidden;height:100%;position:relative;
-  -webkit-mask-image:linear-gradient(90deg,transparent,#000 1.5%,#000 98.5%,transparent);mask-image:linear-gradient(90deg,transparent,#000 1.5%,#000 98.5%,transparent)}
-.news .track{position:absolute;left:0;top:0;height:100%;display:flex;align-items:center;white-space:nowrap;width:max-content;
-  will-change:transform;animation:ntick var(--dur,200s) linear infinite}
-.news:hover .track{animation-play-state:paused}
-@keyframes ntick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-.news .it{display:inline-flex;align-items:center;gap:.5em;padding:0 2.2em 0 0}
-.news .it .src{color:var(--news);font-weight:800;font-size:.85em}
-.news .it .tt{font-weight:600}
-.news .it .tm{color:var(--dim);font-size:.8em}
-.news .it:hover .tt{text-decoration:underline}
-.news .it::before{content:"●";color:var(--dim);font-size:.5em;margin-right:.6em}
 .toast{position:fixed;left:50%;bottom:7em;transform:translateX(-50%) translateY(150%);background:var(--new);color:#000;
   font-weight:800;padding:.6em 1.2em;border-radius:99px;font-size:.9em;transition:transform .35s,opacity .35s;opacity:0;
   pointer-events:none;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -187,15 +184,19 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
   .top5 .row{grid-template-columns:repeat(5,10em);overflow-x:auto;padding-bottom:.3em}
   .acts .st{display:none}
   .big{gap:.4em}
-  .big .bx{flex-direction:column;align-items:flex-start;padding:.5em .6em}
-  .big b{font-size:2em}
+  .big .bx{padding:.35em .5em}
+  .big .nm{font-size:.75em}
+  .big .nm small{display:block;margin:0}
+  .ups .row{grid-template-columns:1fr}
   .kws{grid-template-columns:1fr}
 }
 /* 큰 세로 화면: 유튜브 2줄 높이만큼 크게 */
 @media (min-width:621px) and (min-height:1251px){
-  .big .bx{padding:.95em 1.2em}
-  .big .nm{font-size:1.35em}
-  .big b{font-size:4.6em}
+  .big .bx{padding:.45em .9em}
+  .big .nm{font-size:.95em}
+  .big b{font-size:2.3em}
+  .up .w{font-size:1.15em}
+  .up .n{font-size:1.7em}
   .kws .bx{padding:.8em 1.1em}
   .kws .hd{font-size:1.1em;margin-bottom:.35em}
   .kws .r{padding:.36em 0;gap:.6em}
@@ -209,7 +210,12 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
   body{overflow:visible;height:auto}
   .app{height:auto;min-height:100dvh}
   #list-youtube{overflow:visible}
-  .news{position:sticky;bottom:0;z-index:5}
+  #col-news{position:sticky;top:0;height:100dvh;align-self:start}
+}
+/* 휴대폰: 뉴스는 유튜브 위에 낮은 칸으로 */
+@media (max-width:620px){
+  .cols{grid-template-columns:minmax(0,1fr)}
+  #col-news{order:-1;position:static;height:17em;border-left:0;border-bottom:1px solid var(--line)}
 }
 </style>
 </head>
@@ -232,6 +238,7 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
   <div class="vbar" id="vbar"></div>
   <div class="top5"><div class="hd"><b>최근 7일 조회수 TOP 5</b><span id="t5mode"></span></div><div class="row" id="t5row"></div></div>
   <div class="big" id="stats"></div>
+  <div class="ups"><div class="hd"><b>7일 업로드 TOP 3</b><span>영업사원 · 쇼츠 제외</span></div><div class="row" id="ups"></div></div>
   <div class="kws" id="kws"></div>
 </header>
 
@@ -242,10 +249,14 @@ header{padding:.9em 1em .6em;border-bottom:1px solid var(--line)}
       <div class="stat"><span id="d-youtube"></span><span class="nb" id="nb-youtube"></span></div></div>
     <div class="scroll" id="list-youtube"></div>
   </section>
+  <section class="col" id="col-news" style="--c:var(--news)">
+    <div class="colhead"><h2>뉴스 <small id="cnt-news"></small></h2>
+      <div class="stat"><span id="d-news"></span><span class="nb" id="nb-news"></span></div></div>
+    <div class="scroll" id="list-news"></div>
+  </section>
 </div>
 
 <div class="sns" id="sns"></div>
-<div class="news" title="마우스를 올리면 멈춥니다"><span class="lb">뉴스 <small id="ncount"></small></span><div class="win"><div class="track" id="ntrack"></div></div></div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -368,6 +379,18 @@ function renderStats(){
   $("stats").innerHTML = box("유튜브","var(--yt)",yt) + box("영업사원","#5b8def",sales) + box("뉴스","var(--news)",news);
 }
 
+/* ── 최근 7일 업로드 많이 한 영업사원 1~3위 (개수가 같으면 조회수 합이 많은 쪽이 위) ── */
+function renderUploaders(){
+  const t0 = Date.now()/1000 - 7*86400, g = new Map();
+  for (const x of shown(S.data.youtube)) if (x.sales && x.ts>=t0){
+    const k = x.channel_id || x.source, o = g.get(k) || {name:x.source, id:x.channel_id, n:0, v:0};
+    o.n++; o.v += viewsOf(x)||0; g.set(k,o);
+  }
+  const top = [...g.values()].sort((a,b)=>b.n-a.n||b.v-a.v).slice(0,3);
+  $("ups").innerHTML = top.map((o,i)=>`<a class="up r${i+1}" ${o.id?`href="https://www.youtube.com/channel/${esc(o.id)}" target="_blank" rel="noopener"`:""} title="${esc(o.name)}">
+    <span class="rk">${i+1}</span><span class="w">${esc(o.name)}</span><span class="n">${o.n}<small>개</small></span></a>`).join("");
+}
+
 /* ── 유튜브 제목 키워드 순위 (1일·3일·7일) ──
    차종은 E200·E 300 → E클래스처럼 한데 묶고, 영상 하나에서 같은 말은 한 번만 셈 */
 const KW_MODEL = [
@@ -446,27 +469,7 @@ function renderTop5(vs){
     || `<span style="color:var(--dim);font-size:.75em">조회수 데이터가 없습니다</span>`;
 }
 
-/* ── 맨 아래 흐르는 뉴스 띠 ── */
-let newsSig = "";
-function renderNews(){
-  const list = shown(S.data.news).sort((a,b)=>b.ts-a.ts).slice(0,40);
-  const day = Date.now()/1000 - 86400;
-  $("ncount").textContent = `24시간 ${shown(S.data.news).filter(x=>x.ts>day).length}건`;
-  const sig = list.map(x=>x.id+(isNew(x)?"n":"")).join("|");
-  if (sig===newsSig){   // 같은 목록이면 시간 표시만 갱신 (흐름이 끊기지 않게)
-    document.querySelectorAll("#ntrack .tm").forEach(el=>{ el.textContent = rel(+el.dataset.ts); });
-    return;
-  }
-  newsSig = sig;
-  const one = list.map(x=>`<a class="it" href="${esc(x.url)}" target="_blank" rel="noopener" data-id="${esc(x.id)}">
-      ${isNew(x)?'<span class="new">NEW</span>':""}<span class="src">${esc(x.source)}</span>
-      <span class="tt">${esc(x.title)}</span><span class="tm" data-ts="${x.ts}">${rel(x.ts)}</span></a>`).join("");
-  const tr = $("ntrack");
-  tr.innerHTML = one + one;   // 두 번 이어 붙여 끊김 없이 반복
-  requestAnimationFrame(()=>{ tr.style.setProperty("--dur", Math.max(40, tr.scrollWidth/2/110) + "s"); });
-}
-
-function renderAll(){ renderCol("youtube"); renderNews(); renderSns(); renderStats(); renderViews(); renderKeywords(); }
+function renderAll(){ renderCol("youtube"); renderCol("news"); renderSns(); renderStats(); renderUploaders(); renderViews(); renderKeywords(); }
 
 document.addEventListener("click", e=>{
   const a = e.target.closest("a[data-id]");
