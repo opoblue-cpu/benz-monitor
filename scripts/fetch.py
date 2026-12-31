@@ -138,9 +138,10 @@ HANGUL = re.compile(r"[가-힣]")
 DEFAULT_SALES_WORDS = ["부장", "차장", "과장", "팀장", "실장", "딜러", "영업", "세일즈",
                        "컨설턴트", "판매왕", "카마스터", "한성자동차", "효성", "더클래스", "KCC오토",
                        "중앙모터스", "스타자동차", "신성자동차", "모터원", "진모터스"]
-# 다른 브랜드 영업사원 채널은 제외 (채널 이름에 벤츠가 함께 있으면 유지)
-DEFAULT_OTHER_BRANDS = ["아우디", "audi", "bmw", "볼보", "제네시스", "렉서스", "포르쉐", "테슬라", "미니쿠퍼",
-                        "랜드로버", "재규어", "폭스바겐", "현대", "기아", "도요타", "토요타", "혼다"]
+# 벤츠 공식 딜러사: 채널 이름에 '벤츠'가 없어도 이 말이 있으면 벤츠 직원으로 봄
+BENZ_DEALERS = ["한성자동차", "효성", "더클래스", "kcc오토", "중앙모터스", "스타자동차", "신성자동차", "모터원", "진모터스"]
+# 자동차 판매 직원·매장으로 보이는 이름 (벤츠가 아니면 중고차·타 브랜드 딜러로 봄)
+DEALER_NAME = re.compile(r"딜러|(?<!주)차장|과장|부장|팀장|실장|세일즈|컨설턴트|판매왕|카마스터|카매니저|전시장")
 BENZ_WORD = re.compile(r"벤츠|benz|메르세데스|mercedes|amg", re.I)
 # '벤츠 홍길동', '송파벤츠김동언', 'BENZ강도빈' 처럼 벤츠 바로 뒤에 사람 이름이 붙는 채널
 NAME_AFTER_BRAND = re.compile(r"(벤츠|BENZ|Benz|benz|메르세데스)\s*([가-힣]{2,3})(?![가-힣])")
@@ -163,22 +164,26 @@ class SalesRule:
         self.words = sc.get("channel_words") or DEFAULT_SALES_WORDS
         self.include = [_norm(x) for x in sc.get("include_channels", [])]
         self.exclude = [_norm(x) for x in sc.get("exclude_channels", [])]
-        self.others = [w.lower() for w in sc.get("other_brands", DEFAULT_OTHER_BRANDS)]
+        self.staff = set(sc.get("staff_channels") or {})   # 소개글로 확인한 벤츠 직원 채널 ID
 
     @staticmethod
     def _hit(lst, name, cid, handle):
         keys = {_norm(name), _norm(cid), _norm(handle), _norm(handle).lstrip("@")}
         return any(x and (x in keys or x.lstrip("@") in keys or (len(x) > 3 and x in _norm(name))) for x in lst)
 
+    @staticmethod
+    def is_benz(name):
+        return bool(BENZ_WORD.search(name or "")) or any(w in _norm(name) for w in BENZ_DEALERS)
+
     def check(self, name, cid="", handle=""):
         if self._hit(self.exclude, name, cid, handle):
             return False
-        if self._hit(self.include, name, cid, handle):
+        if cid in self.staff or self._hit(self.include, name, cid, handle):
             return True
         if not self.auto:
             return False
-        low = (name or "").lower()
-        if any(b in low for b in self.others) and not BENZ_WORD.search(name or ""):
+        # 이름에 벤츠나 벤츠 딜러사가 없으면 벤츠 직원으로 보지 않음 (중고차·타 브랜드·렌트 딜러가 섞이지 않게)
+        if not self.is_benz(name):
             return False
         if any(w.lower() in (name or "").lower() for w in self.words):
             return True
@@ -191,7 +196,7 @@ class SalesRule:
 # ── 유튜브에서 아예 뺄 채널·영상 (중고차 등) ──
 DEFAULT_BLOCK_CHANNEL = ["중고", "싼마이카", "알뜰카", "차굴러가유", "헤이딜러", "엔카", "케이카", "K카", "매입"]
 DEFAULT_BLOCK_TITLE = ["중고차", "중고 시세", "중고시세", "매입가", "허위매물", "감가율"]
-MILEAGE = re.compile(r"\d+(\.\d+)?\s*만\s*(km|키로|킬로)", re.I)   # '4만km 탄' 같은 중고 매물 표현
+MILEAGE = re.compile(r"(\d+(\.\d+)?\s*만|\d{1,3},\d{3})\s*(km|키로|킬로)", re.I)   # '4만km 탄' 같은 중고 매물 표현
 
 
 class Block:
@@ -202,15 +207,19 @@ class Block:
         self.mileage = b.get("block_mileage_titles", True)
         # 채널 하나를 통째로 뺌: 채널 이름이 정확히 같거나 채널 ID(UC…)가 같을 때만 (영업사원 개인 채널은 안 건드림)
         self.exact = {(w or "").strip().lower() for w in b.get("channels", [])}
+        self.ids = set(b.get("channel_ids") or {})   # 확인한 중고차·타 브랜드·리스 딜러 채널 ID
+        self.dealers = b.get("block_other_dealers", True)
 
     def blocked(self, channel, title, sales, cid=""):
         c, t = (channel or "").lower(), (title or "").lower()
-        if c.strip() in self.exact or (cid and cid.lower() in self.exact):
+        if c.strip() in self.exact or (cid and cid.lower() in self.exact) or cid in self.ids:
             return True
         if any(w in c for w in self.ch):
             return True
         if sales:   # 영업사원 영상은 채널 이름으로만 거름 (신차 영상에 '중고차 대비' 같은 말이 나올 수 있음)
             return False
+        if self.dealers and DEALER_NAME.search(channel or "") and not SalesRule.is_benz(channel):
+            return True   # 벤츠가 아닌 딜러 채널
         return any(w in t for w in self.title) or bool(self.mileage and MILEAGE.search(title or ""))
 
 
